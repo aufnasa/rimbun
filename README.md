@@ -6,6 +6,10 @@
 
 > **Penafian Tanda Dagangan (*Disclaimer*):** Rimbun ialah alat pengurusan kewangan peribadi bebas (*open/self-hosted*) dan **tidak berafiliasi, disokong, atau mempunyai kaitan rasmi** dengan Amanah Saham Nasional Berhad (ASNB) atau Permodalan Nasional Berhad (PNB). Nama dana yang dipaparkan di dalam aplikasi hanya digunakan sebagai *preset* data rujukan untuk kemudahan pengguna.
 
+## Lesen
+
+Projek ini dilesenkan di bawah [MIT License](LICENSE).
+
 ## Tindanan Teknologi (*Tech Stack*)
 
 - **Runtime & Hosting:** Cloudflare Workers (Single Worker: API + Static Assets SPA)
