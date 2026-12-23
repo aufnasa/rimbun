@@ -1,0 +1,25 @@
+{
+  "name": "rimbun",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.31.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @rimbun/web dev",
+    "dev:worker": "wrangler dev",
+    "build": "pnpm --filter @rimbun/finance-core build && pnpm --filter @rimbun/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:backup": "node scripts/backup-d1.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:ci": "node scripts/deploy.mjs --ci"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "wrangler": "^4.16.0"
+  }
+}
