@@ -89,7 +89,12 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
       setError("");
       const res = await api.getLedgerTransactions(ledgerId, {
         fyEndYear: year ?? fyEndYear,
-        futureMode: "CONSERVATIVE",
+        // A monthly target opts the ledger into the consistent future-month
+        // projection (the behaviour described by the form helper text).
+        futureMode:
+          (ledgerMeta?.monthlyTargetRm ?? 0) > 0
+            ? "CONSISTENT"
+            : "CONSERVATIVE",
       });
       setDetail(res);
       if (fyEndYear === undefined) setFyEndYear(res.fyEndYear);
