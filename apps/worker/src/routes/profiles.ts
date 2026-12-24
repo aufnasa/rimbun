@@ -320,7 +320,7 @@ profileRoutes.patch("/:id", async (c) => {
     return c.json({ error: "Profil tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menyunting profil." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menyunting profil." }, 403);
   }
 
   const body = await c.req.json().catch(() => null);
@@ -356,10 +356,10 @@ profileRoutes.delete("/:id", async (c) => {
     return c.json({ error: "Profil tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan memadam profil." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan memadam profil." }, 403);
   }
   if (access.type === "SELF") {
-    return c.json({ error: "Profil utama (SELF) tidak boleh dipadam." }, 400);
+    return c.json({ error: "Profil utama tidak boleh dipadam." }, 400);
   }
 
   await c.env.DB.prepare("DELETE FROM profiles WHERE id = ?").bind(profileId).run();
@@ -378,7 +378,7 @@ profileRoutes.post("/:id/shares", async (c) => {
     return c.json({ error: "Hanya pemilik boleh mengurus perkongsian." }, 403);
   }
   if (access.type !== "CHILD") {
-    return c.json({ error: "Hanya sub-profil anak boleh dikongsi secara VIEW_ONLY." }, 400);
+    return c.json({ error: "Hanya sub-profil anak boleh dikongsi secara lihat sahaja." }, 400);
   }
 
   const body = await c.req.json().catch(() => null);

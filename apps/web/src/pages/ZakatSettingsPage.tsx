@@ -305,7 +305,7 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
           {/* VIEW_ONLY Shares */}
           <div className="mt-3 border-t pt-3" style={{ borderColor: "var(--border-hairline)" }}>
             <p className="text-[11px] font-semibold" style={{ color: "var(--text-secondary)" }}>
-              Perkongsian VIEW_ONLY
+              Perkongsian Lihat Sahaja
             </p>
             <div className="mt-2 flex gap-2">
               <input
@@ -326,7 +326,7 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
                   try {
                     await api.shareProfile(cp.id, shareEmails[cp.id] ?? "");
                     setShareEmails((prev) => ({ ...prev, [cp.id]: "" }));
-                    setMsg("Akses VIEW_ONLY diberikan.");
+                    setMsg("Akses lihat sahaja diberikan.");
                     onRefresh();
                   } catch (error) {
                     setErr(error instanceof Error ? error.message : "Gagal berkongsi.");
@@ -403,6 +403,10 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
   );
 }
 
+function roleLabel(role: string): string {
+  return role === "ADMIN" ? "Pentadbir" : "Pengguna";
+}
+
 function SystemSection({
   user,
   theme,
@@ -461,7 +465,7 @@ function SystemSection({
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{user.displayName}</p>
             <p className="truncate text-xs" style={{ color: "var(--text-secondary)" }}>
-              {user.email} · Peranan: {user.role}
+              {user.email} · Peranan: {roleLabel(user.role)}
             </p>
           </div>
           <button
@@ -521,7 +525,7 @@ function SystemSection({
       {/* Admin User Management */}
       {user.role === "ADMIN" && (
         <section className="card p-4">
-          <h3 className="text-sm font-semibold">Pengurusan Pengguna (ADMIN)</h3>
+          <h3 className="text-sm font-semibold">Pengurusan Pengguna</h3>
           <form onSubmit={handleAddUser} className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <input
               type="text"
@@ -591,7 +595,7 @@ function SystemSection({
               <div key={u.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <div className="min-w-0">
                   <p className="truncate font-medium">
-                    {u.displayName} · {u.role}
+                    {u.displayName} · {roleLabel(u.role)}
                   </p>
                   <p className="truncate" style={{ color: "var(--text-secondary)" }}>
                     {u.email}

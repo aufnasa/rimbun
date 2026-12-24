@@ -107,7 +107,7 @@ export const profileLedgerCreateHandler = async (c: import("hono").Context<AppEn
     return c.json({ error: "Profil tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menambah lejar." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menambah lejar." }, 403);
   }
 
   const body = await c.req.json().catch(() => null);
@@ -215,7 +215,7 @@ ledgerRoutes.patch("/:id", async (c) => {
     return c.json({ error: "Lejar tidak dijumpai." }, 404);
   }
   if (access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menyunting lejar." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menyunting lejar." }, 403);
   }
 
   const body = await c.req.json().catch(() => null);
@@ -260,7 +260,7 @@ ledgerRoutes.delete("/:id", async (c) => {
     return c.json({ error: "Lejar tidak dijumpai." }, 404);
   }
   if (access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan memadam lejar." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan memadam lejar." }, 403);
   }
 
   await c.env.DB.prepare("DELETE FROM ledgers WHERE id = ?").bind(ledgerId).run();
@@ -372,7 +372,7 @@ ledgerRoutes.post("/:id/transactions", async (c) => {
     return c.json({ error: "Lejar tidak dijumpai." }, 404);
   }
   if (access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menambah transaksi." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menambah transaksi." }, 403);
   }
 
   const body = await c.req.json().catch(() => null);
@@ -436,7 +436,7 @@ ledgerRoutes.delete("/:id/transactions/:txnId", async (c) => {
     return c.json({ error: "Lejar tidak dijumpai." }, 404);
   }
   if (access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan memadam transaksi." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan memadam transaksi." }, 403);
   }
 
   const res = await c.env.DB.prepare("DELETE FROM transactions WHERE id = ? AND ledger_id = ?")

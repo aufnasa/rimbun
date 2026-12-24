@@ -111,7 +111,7 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
     return c.json({ error: "Sesi tidak sah. Sila log masuk semula." }, 401);
   }
   if (user.role !== "ADMIN") {
-    return c.json({ error: "Akses terhad kepada pentadbir (ADMIN) sahaja." }, 403);
+    return c.json({ error: "Akses terhad kepada pentadbir sahaja." }, 403);
   }
   await next();
 };

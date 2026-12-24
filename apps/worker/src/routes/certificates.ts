@@ -119,7 +119,7 @@ certificateRoutes.post("/", async (c) => {
     return c.json({ error: "Profil tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menambah sijil ASBF." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menambah sijil ASBF." }, 403);
   }
 
   const id = crypto.randomUUID();
@@ -157,7 +157,7 @@ certificateRoutes.patch("/:id", async (c) => {
     return c.json({ error: "Sijil pembiayaan tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan menyunting sijil." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menyunting sijil." }, 403);
   }
 
   const body = await c.req.json().catch(() => null);
@@ -216,7 +216,7 @@ certificateRoutes.delete("/:id", async (c) => {
     return c.json({ error: "Sijil pembiayaan tidak dijumpai." }, 404);
   }
   if (access.access !== "OWNER") {
-    return c.json({ error: "Akses VIEW_ONLY tidak dibenarkan memadam sijil." }, 403);
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan memadam sijil." }, 403);
   }
 
   await c.env.DB.prepare("DELETE FROM financing_certificates WHERE id = ?").bind(id).run();

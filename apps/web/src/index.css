@@ -139,19 +139,32 @@ input[type="range"] {
 /* Date fields have a wide intrinsic width on WebKit. Let them shrink
    inside grid and flex columns so they never overflow to the right. */
 input[type="date"].field {
-  display: block;
+  display: flex;
+  align-items: center;
   -webkit-appearance: none;
   appearance: none;
   text-align: left;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: normal;
 }
 
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
+  margin: 0;
 }
 
 input[type="date"]::-webkit-datetime-edit {
+  display: inline-flex;
+  align-items: center;
   min-width: 0;
   padding: 0;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
 /* ---------- Buttons ---------- */
@@ -187,7 +200,7 @@ input[type="date"]::-webkit-datetime-edit {
 }
 
 .btn-primary {
-  background-color: var(--accent-text);
+  background-color: var(--accent-primary);
   color: var(--accent-contrast);
 }
 
@@ -277,8 +290,8 @@ input[type="date"]::-webkit-datetime-edit {
 }
 
 .chip[aria-pressed="true"] {
-  background-color: var(--accent-text);
-  border-color: var(--accent-text);
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
   color: var(--accent-contrast);
   font-weight: 600;
 }
@@ -312,7 +325,7 @@ input[type="date"]::-webkit-datetime-edit {
 }
 
 .seg > button[aria-selected="true"] {
-  background-color: var(--accent-text);
+  background-color: var(--accent-primary);
   color: var(--accent-contrast);
   font-weight: 600;
 }
@@ -369,8 +382,8 @@ input[type="date"]::-webkit-datetime-edit {
 }
 
 .switch[aria-checked="true"] {
-  background-color: var(--accent-text);
-  border-color: var(--accent-text);
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 .switch[aria-checked="true"]::after {
@@ -477,7 +490,8 @@ input[type="date"]::-webkit-datetime-edit {
   }
 
   .chip[aria-pressed="true"]:hover {
-    border-color: var(--accent-text);
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   .card-press:hover {

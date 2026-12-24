@@ -90,7 +90,7 @@ export function LedgersPage({
           <IconLock size={16} stroke={1.8} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             Anda sedang melihat sub-profil kongsi <strong>{activeProfile.name}</strong> dalam mod{" "}
-            <strong>VIEW_ONLY</strong> (baca sahaja).
+            <strong>lihat sahaja</strong>.
           </span>
         </div>
       )}

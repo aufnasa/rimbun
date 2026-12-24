@@ -166,7 +166,7 @@ adminRoutes.patch("/users/:id", async (c) => {
       "SELECT COUNT(*) as count FROM users WHERE role = 'ADMIN' AND is_active = 1",
     ).first<{ count: number }>();
     if ((admins?.count ?? 0) <= 1) {
-      return c.json({ error: "ADMIN aktif terakhir tidak boleh dinyahaktifkan atau diturunkan." }, 400);
+      return c.json({ error: "Pentadbir aktif terakhir tidak boleh dinyahaktifkan atau diturunkan." }, 400);
     }
   }
 

@@ -60,7 +60,7 @@ export function ProjectionPage({
     <main className="pb-nav mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Unjuran Pertumbuhan (1–100 Tahun)</h2>
+          <h2 className="text-lg font-semibold">Unjuran Pertumbuhan</h2>
           <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
             Dikira terus di pelayar anda. Zakat Kelas A tidak ditolak secara automatik daripada graf.
           </p>
@@ -158,7 +158,7 @@ export function ProjectionPage({
               ))}
               {sharedProfiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} (VIEW ONLY)
+                  {p.name} (Lihat sahaja)
                 </option>
               ))}
             </select>

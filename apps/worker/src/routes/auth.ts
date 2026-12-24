@@ -64,7 +64,7 @@ authRoutes.post("/setup", async (c) => {
   }>();
   if ((existing?.count ?? 0) > 0) {
     return c.json(
-      { error: "Pendaftaran awam telah dikunci selepas ADMIN pertama dicipta." },
+      { error: "Pendaftaran awam telah dikunci selepas akaun pentadbir pertama dicipta." },
       403,
     );
   }
@@ -101,7 +101,7 @@ authRoutes.post("/setup", async (c) => {
     if ((recheck?.count ?? 0) > 0) {
       return c.json({ error: "Pendaftaran awam telah dikunci." }, 403);
     }
-    return c.json({ error: "Gagal mencipta akaun ADMIN." }, 500);
+    return c.json({ error: "Gagal mencipta akaun pentadbir." }, 500);
   }
 
   await writeAuditLog(c.env.DB, userId, "BOOTSTRAP_ADMIN", userId, { email });

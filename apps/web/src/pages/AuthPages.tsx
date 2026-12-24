@@ -55,7 +55,7 @@ export function SetupPage({ onComplete }: { onComplete: (user: AuthUser) => void
       const res = await api.setupAdmin({ displayName, email, password });
       onComplete(res.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mencipta akaun ADMIN.");
+      setError(err instanceof Error ? err.message : "Gagal mencipta akaun pentadbir.");
     } finally {
       setLoading(false);
     }
@@ -64,7 +64,7 @@ export function SetupPage({ onComplete }: { onComplete: (user: AuthUser) => void
   return (
     <AuthShell
       title="Persediaan Awal Rimbun"
-      subtitle="Cipta akaun ADMIN pertama. Pendaftaran awam dikunci selepas langkah ini."
+      subtitle="Cipta akaun pentadbir pertama. Pendaftaran awam dikunci selepas langkah ini."
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">
@@ -83,7 +83,7 @@ export function SetupPage({ onComplete }: { onComplete: (user: AuthUser) => void
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Emel ADMIN
+            Emel pentadbir
           </span>
           <input
             type="email"
@@ -118,7 +118,7 @@ export function SetupPage({ onComplete }: { onComplete: (user: AuthUser) => void
           </p>
         )}
         <button type="submit" disabled={loading} className="btn btn-primary mt-1 w-full">
-          {loading ? "Menyediakan..." : "Cipta Akaun ADMIN"}
+          {loading ? "Menyediakan..." : "Cipta Akaun Pentadbir"}
         </button>
       </form>
     </AuthShell>

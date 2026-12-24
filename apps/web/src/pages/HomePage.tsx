@@ -133,10 +133,6 @@ export function HomePage({
               Lihat Lejar
             </button>
           )}
-          <button type="button" onClick={() => onNavigate("projection")} className="btn btn-secondary flex-1 basis-32">
-            <IconTrendingUp size={18} stroke={1.8} aria-hidden="true" />
-            Simulasi 1–100T
-          </button>
         </div>
       </section>
 
@@ -210,7 +206,7 @@ export function HomePage({
                             }}
                           >
                             <IconLock size={11} stroke={2} aria-hidden="true" />
-                            View only
+                            Lihat sahaja
                           </span>
                         )}
                       </div>
