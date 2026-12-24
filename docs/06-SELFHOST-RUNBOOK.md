@@ -57,18 +57,52 @@ Tetapan CI diletakkan di papan pemuka **Cloudflare Workers Builds** (bukan fail 
 
 ## 5. Pengendalian *Mirror Repo* (Sejarah Git Tidak Berkaitan)
 
-Jika pemasangan awal menggunakan *Deploy to Cloudflare* menghasilkan *mirror repo* dengan sejarah import berasingan:
+Jika pemasangan awal menggunakan *Deploy to Cloudflare* menghasilkan *mirror repo* dengan sejarah import berasingan dan anda tidak dapat menyambungkan Workers Builds terus ke canonical repo:
 
 - **Pilihan A (Disyorkan):** Sambungkan Cloudflare Workers Builds terus kepada *canonical repo* (atau *fork* rasmi) untuk menghapuskan keperluan penyegerakan *mirror*.
-- **Pilihan B (Kekalkan Mirror Repo):**
-  1. Buat sandaran D1 dan cawangan repo semasa.
-  2. Jalankan *force-sync* sekali sahaja dengan *lease*:
+- **Pilihan B (Kekalkan Mirror Repo):** Gunakan workflow `.github/workflows/sync-from-upstream.yml`. Fail ini berada dalam repo canonical dan turut disalin ke repo deployment; ia hanya berjalan di repo deployment selepas diaktifkan.
 
-     ```bash
-     git remote add upstream https://github.com/<canonical-owner>/rimbun.git
-     git fetch upstream
-     git reset --hard upstream/main
-     git push origin main --force-with-lease
-     ```
+### 5.1 Mengaktifkan penyegerakan automatik
 
-  3. Aktifkan *opt-in scheduled mirroring* (GitHub Actions berjadual / `workflow_dispatch`) menggunakan `GITHUB_TOKEN`. Jika terdapat perubahan dalam `.github/workflows/`, gunakan *Personal Access Token (PAT)* dengan skop `workflows` atau segerakkan fail tersebut secara manual.
+1. Pastikan repo canonical **awam**; workflow mengklon `main` upstream tanpa token.
+2. Dalam repo deployment (bukan repo canonical), tetapkan pemboleh ubah repositori:
+
+   ```bash
+   gh variable set RIMBUN_SYNC_ENABLED --repo <pemilik>/<repo-deployment> --body true
+   # Pilihan; nilai lalai ialah aufnasa/rimbun
+   gh variable set RIMBUN_UPSTREAM_REPO --repo <pemilik>/<repo-deployment> --body aufnasa/rimbun
+   ```
+
+3. Jalankan penyegerakan pertama serta-merta, atau tunggu jadual setiap 30 minit:
+
+   ```bash
+   gh workflow run sync-from-upstream.yml --repo <pemilik>/<repo-deployment>
+   ```
+
+4. Semak **Actions → Sync deployment repo** pada repo deployment.
+
+Setiap run:
+
+- mengklon `https://github.com/<RIMBUN_UPSTREAM_REPO>` (awam, tanpa token);
+- mengambil `wrangler.jsonc` semasa repo deployment dan **mengekalkannya** — ID D1 (`database_id`), ID KV (`id`), `preview_bucket_name` R2, `GITHUB_REPO`, `APP_VERSION` dan vars lain;
+- tidak melakukan apa-apa jika pokok fail sudah sama dengan upstream;
+- jika ada perubahan, membuat komit di atas `main` upstream dan menolak dengan `--force-with-lease` ke repo deployment (sejarah `main` repo deployment ditulis semula kepada sejarah upstream + komit pengekalan konfigurasi);
+- membolehkan Cloudflare Workers Builds membina semula deployment selepas push.
+
+**Penting:** Kerana `wrangler.jsonc` dikekalkan sepenuhnya, perubahan upstream pada fail itu (binding atau vars baharu) tidak disalin secara automatik. Gabungkan perubahan tersebut secara manual ke `wrangler.jsonc` repo deployment apabila perlu.
+
+Workflow ini juga berada dalam repo canonical dan tidak aktif di sana kerana `RIMBUN_SYNC_ENABLED` tidak ditetapkan. Jangan tetapkan pemboleh ubah itu di repo canonical. Fork yang ingin menggunakan dirinya sebagai repo deployment boleh menetapkannya; workflow hanya mengklon upstream awam dan menolak ke repo di mana ia berjalan.
+
+### 5.2 Fail workflow dan PAT
+
+GitHub tidak membenarkan `GITHUB_TOKEN` (token GitHub App) mencipta atau mengemas kini fail di bawah `.github/workflows/`. Jika upstream mengubah fail workflow, tetapkan `RIMBUN_SYNC_TOKEN` di repo deployment kepada *fine-grained PAT* dengan **Contents: Read and write** dan **Workflows: Read and write** pada repo deployment:
+
+```bash
+gh secret set RIMBUN_SYNC_TOKEN --repo <pemilik>/<repo-deployment>
+```
+
+Workflow mengesan perubahan fail workflow sebelum push dan menghentikan job dengan mesej ralat yang jelas jika PAT tiada. Tanpa PAT, fail workflow perlu diselaraskan secara manual (atau jalankan semula selepas menambah PAT).
+
+**Minit Actions:** jadual 30 minit dalam repo deployment persendirian menggunakan kira-kira 1,440 minit Actions sebulan, dalam peruntukan percuma 2,000 minit. Repo deployment awam menggunakan 0 minit; anda boleh mengetatkan cron jika mahu. GitHub boleh melengahkan run berjadual — gunakan **Run workflow** untuk penyegerakan segera.
+
+**Force-sync manual (fallback):** Jika workflow tidak dapat digunakan, sandarkan repo dan `wrangler.jsonc` dahulu. Jangan jalankan `git reset --hard upstream/main` pada repo deployment kerana ia akan memadam ID resource Cloudflare; guna workflow sebagai laluan utama.

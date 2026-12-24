@@ -194,6 +194,12 @@ pnpm run deploy      # migrasi + deploy versi baharu
 
 Skrip sandaran menganggap nama pangkalan data lalai `rimbun-db`. Untuk peningkatan versi, sandarkan D1 dahulu dan ikuti runbook. Jika Workers Builds digunakan, push ke branch produksi akan mencetuskan build dan deploy.
 
+### Repo deployment berasingan (mirror)
+
+Jika Cloudflare Workers Builds menggunakan repo berasingan — contohnya repo persendirian yang diimport oleh *Deploy to Cloudflare* — workflow [`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) menyelaraskan repo deployment dengan canonical `aufnasa/rimbun` setiap 30 minit atau melalui **Actions → Sync deployment repo → Run workflow**.
+
+Workflow ini opt-in: tetapkan `RIMBUN_SYNC_ENABLED=true` di repo deployment (`RIMBUN_UPSTREAM_REPO` pilihan, lalai `aufnasa/rimbun`). Ia mengklon upstream awam dan mengekalkan `wrangler.jsonc` repo deployment (ID D1/KV/R2 serta vars seperti `GITHUB_REPO`), jadi resource Cloudflare tidak ditimpa; sebarang perubahan upstream pada `wrangler.jsonc` perlu digabungkan secara manual. Tiada secret diperlukan untuk kod, docs dan perubahan config lain. Jika upstream mengubah fail `.github/workflows/`, sediakan secret `RIMBUN_SYNC_TOKEN` (fine-grained PAT dengan Contents + Workflows read/write pada repo deployment) atau selaraskan fail workflow secara manual. Arahan penuh dan contoh command ada dalam [docs/06-SELFHOST-RUNBOOK.md](docs/06-SELFHOST-RUNBOOK.md).
+
 ## Konfigurasi
 
 Konfigurasi Worker berada dalam [`wrangler.jsonc`](wrangler.jsonc).
@@ -230,6 +236,8 @@ Konfigurasi Worker berada dalam [`wrangler.jsonc`](wrangler.jsonc).
 
 ```text
 rimbun/
+├── .github/
+│   └── workflows/               # sync-from-upstream.yml (mirror deployment)
 ├── apps/
 │   ├── worker/                  # Hono API + migrasi D1
 │   │   ├── migrations/          # 0001_init, 0002_invites, 0003_session_epoch
