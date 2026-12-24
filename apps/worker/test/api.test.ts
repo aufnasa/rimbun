@@ -117,9 +117,11 @@ describe("Rimbun Worker API integration", () => {
     const m1 = readFileSync(path.resolve("migrations/0001_init.sql"), "utf8");
     const m2 = readFileSync(path.resolve("migrations/0002_invites.sql"), "utf8");
     const m3 = readFileSync(path.resolve("migrations/0003_session_epoch.sql"), "utf8");
+    const m4 = readFileSync(path.resolve("migrations/0004_language_family_accounts.sql"), "utf8");
     sqlite.exec(m1);
     sqlite.exec(m2);
     sqlite.exec(m3);
+    sqlite.exec(m4);
 
     const { bucket } = createR2Mock();
     aiShouldFail = false;
@@ -621,5 +623,984 @@ describe("Rimbun Worker API integration", () => {
 
     const fileAfter = await req(`/api/receipts/${receiptId}/file`, { cookie });
     expect(fileAfter.status).toBe(404);
+  });
+
+  it("defaults the language setting to ms, validates updates, and keeps other settings working", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const cookie = extractCookie(setupRes);
+
+    const initial = await req("/api/settings", { cookie });
+    expect(initial.status).toBe(200);
+    const initialData = await initial.json<{
+      settings: { language: string; theme: string; zakatNisabRm: number };
+    }>();
+    expect(initialData.settings.language).toBe("ms");
+    expect(initialData.settings.theme).toBe("dark");
+
+    const patched = await req("/api/settings", {
+      method: "PATCH",
+      cookie,
+      json: { language: "en" },
+    });
+    expect(patched.status).toBe(200);
+    expect(
+      (await patched.json<{ settings: { language: string } }>()).settings.language,
+    ).toBe("en");
+
+    const read = await req("/api/settings", { cookie });
+    expect((await read.json<{ settings: { language: string } }>()).settings.language).toBe("en");
+
+    const invalid = await req("/api/settings", {
+      method: "PATCH",
+      cookie,
+      json: { language: "fr" },
+    });
+    expect(invalid.status).toBe(400);
+    const afterInvalid = await req("/api/settings", { cookie });
+    expect(
+      (await afterInvalid.json<{ settings: { language: string } }>()).settings.language,
+    ).toBe("en");
+
+    // Language updates alongside the existing settings in one PATCH.
+    const combined = await req("/api/settings", {
+      method: "PATCH",
+      cookie,
+      json: { language: "ms", theme: "light", zakatNisabRm: 40000 },
+    });
+    expect(combined.status).toBe(200);
+    expect(
+      (await combined.json<{ settings: Record<string, unknown> }>()).settings,
+    ).toMatchObject({ language: "ms", theme: "light", zakatNisabRm: 40000 });
+
+    const unauth = await req("/api/settings");
+    expect(unauth.status).toBe(401);
+  });
+
+  it("creates pending family accounts, activates them on first login, and scopes family endpoints to the owning admin", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const adminCookie = extractCookie(setupRes);
+    const { user: adminUser } = await setupRes.json<{ user: { id: string } }>();
+
+    const lookupAdmin = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local" },
+    });
+    expect(await lookupAdmin.json()).toEqual({ state: "ready", displayName: "Ahmad" });
+
+    // Invalid payloads are rejected before touching the DB.
+    const badEmail = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "Aisyah", email: "not-an-email" },
+    });
+    expect(badEmail.status).toBe(400);
+    const badBirthDate = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "Aisyah", email: "aisyah@rimbun.local", birthDate: "1995-02-30" },
+    });
+    expect(badBirthDate.status).toBe(400);
+    const blankName = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "   ", email: "aisyah@rimbun.local" },
+    });
+    expect(blankName.status).toBe(400);
+
+    // ADMIN creates a pending family main account.
+    const createRes = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        displayName: "Aisyah",
+        email: "Aisyah@Rimbun.Local",
+        birthDate: "1995-04-12",
+      },
+    });
+    expect(createRes.status).toBe(201);
+    const { account } = await createRes.json<{
+      account: {
+        id: string;
+        displayName: string;
+        email: string;
+        pending: boolean;
+        birthDate: string | null;
+        createdAt: string;
+      };
+    }>();
+    expect(account).toMatchObject({
+      displayName: "Aisyah",
+      email: "aisyah@rimbun.local",
+      pending: true,
+      birthDate: "1995-04-12",
+    });
+    expect(account.id).toBeTruthy();
+    expect(account.createdAt).toBeTruthy();
+
+    const duplicate = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "Aisyah Lain", email: "aisyah@rimbun.local" },
+    });
+    expect(duplicate.status).toBe(409);
+
+    // Pending user row, SELF profile and settings row all exist after creation.
+    const pendingRow = await env.DB.prepare(
+      "SELECT id, role, is_pending, is_active, family_owner_user_id, password_hash FROM users WHERE id = ?",
+    )
+      .bind(account.id)
+      .first<{
+        id: string;
+        role: string;
+        is_pending: number;
+        is_active: number;
+        family_owner_user_id: string | null;
+        password_hash: string;
+      }>();
+    expect(pendingRow).toMatchObject({
+      role: "USER",
+      is_pending: 1,
+      is_active: 1,
+      family_owner_user_id: adminUser.id,
+    });
+    expect(pendingRow?.password_hash.startsWith("pbkdf2$")).toBe(true);
+
+    const selfProfile = await env.DB.prepare(
+      "SELECT name, type, birth_date FROM profiles WHERE owner_user_id = ? AND type = 'SELF'",
+    )
+      .bind(account.id)
+      .first<{ name: string; type: string; birth_date: string | null }>();
+    expect(selfProfile).toEqual({ name: "Aisyah", type: "SELF", birth_date: "1995-04-12" });
+
+    const settingsRow = await env.DB.prepare(
+      "SELECT language FROM user_settings WHERE user_id = ?",
+    )
+      .bind(account.id)
+      .first<{ language: string }>();
+    expect(settingsRow?.language).toBe("ms");
+
+    // Listing returns only the current admin's accounts.
+    const listRes = await req("/api/family/accounts", { cookie: adminCookie });
+    expect(listRes.status).toBe(200);
+    const { accounts: firstList } = await listRes.json<{
+      accounts: Array<{ id: string; email: string; pending: boolean }>;
+    }>();
+    expect(firstList).toHaveLength(1);
+    expect(firstList[0]).toMatchObject({ id: account.id, email: "aisyah@rimbun.local", pending: true });
+
+    // Lookup: pending active -> "new"; login -> 409 PASSWORD_SETUP_REQUIRED (no session issued).
+    const lookupNew = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "AISYAH@rimbun.local" },
+    });
+    expect(lookupNew.status).toBe(200);
+    expect(await lookupNew.json()).toEqual({ state: "new", displayName: "Aisyah" });
+
+    const pendingLogin = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "SomePassword1!" },
+    });
+    expect(pendingLogin.status).toBe(409);
+    const pendingLoginData = await pendingLogin.json<{ error?: string; code?: string }>();
+    expect(pendingLoginData.code).toBe("PASSWORD_SETUP_REQUIRED");
+    expect(pendingLoginData.error).toBeTruthy();
+    expect(extractCookie(pendingLogin)).toBe("");
+
+    // setup-account validation and missing account handling.
+    const shortPassword = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "short" },
+    });
+    expect(shortPassword.status).toBe(400);
+    const missingAccount = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "ghost@rimbun.local", password: "LongEnough123!" },
+    });
+    expect(missingAccount.status).toBe(404);
+
+    const setupAccount = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "FamilyPass123!" },
+    });
+    expect(setupAccount.status).toBe(200);
+    const setupData = await setupAccount.json<{
+      user: {
+        id: string;
+        email: string;
+        displayName: string;
+        role: string;
+        mustChangePassword: boolean;
+      };
+    }>();
+    expect(setupData.user).toEqual({
+      id: account.id,
+      email: "aisyah@rimbun.local",
+      displayName: "Aisyah",
+      role: "USER",
+      mustChangePassword: false,
+    });
+    const userCookie = extractCookie(setupAccount);
+    expect(userCookie).not.toBe("");
+
+    const activatedRow = await env.DB.prepare(
+      "SELECT is_pending, must_change_password, session_epoch FROM users WHERE id = ?",
+    )
+      .bind(account.id)
+      .first<{ is_pending: number; must_change_password: number; session_epoch: number }>();
+    expect(activatedRow).toMatchObject({ is_pending: 0, must_change_password: 0, session_epoch: 1 });
+
+    // Activating twice is rejected and the second password is not applied.
+    const repeatSetup = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "AnotherPass123!" },
+    });
+    expect(repeatSetup.status).toBe(409);
+    expect((await repeatSetup.json<{ code?: string }>()).code).toBe("ACCOUNT_ALREADY_SETUP");
+
+    // Lookup now reports ready; the chosen password logs in (and the repeat-setup one does not).
+    const lookupReady = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local" },
+    });
+    expect(await lookupReady.json()).toEqual({ state: "ready", displayName: "Aisyah" });
+
+    const login = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "FamilyPass123!" },
+    });
+    expect(login.status).toBe(200);
+    expect(extractCookie(login)).not.toBe("");
+
+    const loginWithRepeatPassword = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "AnotherPass123!" },
+    });
+    expect(loginWithRepeatPassword.status).toBe(401);
+
+    // Activated user can read their SELF profile and settings.
+    const profilesRes = await req("/api/profiles", { cookie: userCookie });
+    expect(profilesRes.status).toBe(200);
+    const profilesData = await profilesRes.json<{
+      profiles: Array<{
+        id: string;
+        ownerUserId: string;
+        name: string;
+        type: string;
+        birthDate: string | null;
+        permission: string;
+      }>;
+    }>();
+    expect(profilesData.profiles).toHaveLength(1);
+    expect(profilesData.profiles[0]).toMatchObject({
+      ownerUserId: account.id,
+      name: "Aisyah",
+      type: "SELF",
+      birthDate: "1995-04-12",
+      permission: "OWNER",
+    });
+    const userSettingsRes = await req("/api/settings", { cookie: userCookie });
+    expect(
+      (await userSettingsRes.json<{ settings: { language: string } }>()).settings.language,
+    ).toBe("ms");
+
+    // Renaming the SELF profile also updates the account display name used by lookup/family.
+    const renameRes = await req(`/api/profiles/${profilesData.profiles[0]!.id}`, {
+      method: "PATCH",
+      cookie: userCookie,
+      json: { name: "Aisyah Baru" },
+    });
+    expect(renameRes.status).toBe(200);
+    const listAfterRename = await req("/api/family/accounts", { cookie: adminCookie });
+    const renamedAccount = (
+      await listAfterRename.json<{ accounts: Array<{ id: string; displayName: string }> }>()
+    ).accounts.find((a) => a.id === account.id);
+    expect(renamedAccount?.displayName).toBe("Aisyah Baru");
+    const lookupAfterRename = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local" },
+    });
+    expect(await lookupAfterRename.json()).toEqual({
+      state: "ready",
+      displayName: "Aisyah Baru",
+    });
+
+    // Non-admin accounts are rejected from every family endpoint.
+    const userList = await req("/api/family/accounts", { cookie: userCookie });
+    expect(userList.status).toBe(403);
+    const userCreate = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: userCookie,
+      json: { displayName: "Nope", email: "nope@rimbun.local" },
+    });
+    expect(userCreate.status).toBe(403);
+    const userEdit = await req(`/api/family/accounts/${account.id}`, {
+      method: "PATCH",
+      cookie: userCookie,
+      json: { displayName: "Hacked" },
+    });
+    expect(userEdit.status).toBe(403);
+
+    // Second family account (no birthDate) exercises the nullable field and list order.
+    const secondRes = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "Aina", email: "aina@rimbun.local" },
+    });
+    expect(secondRes.status).toBe(201);
+    const { account: second } = await secondRes.json<{
+      account: { id: string; birthDate: string | null; pending: boolean };
+    }>();
+    expect(second.pending).toBe(true);
+    expect(second.birthDate).toBeNull();
+
+    const listAfterSecond = await req("/api/family/accounts", { cookie: adminCookie });
+    const { accounts: ordered } = await listAfterSecond.json<{
+      accounts: Array<{ id: string; email: string }>;
+    }>();
+    expect(ordered.map((a) => a.id)).toEqual([account.id, second.id]);
+
+    // ADMIN edits a family account: users row and SELF profile stay in sync.
+    const editRes = await req(`/api/family/accounts/${account.id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      json: {
+        displayName: "Aisyah Binti Ali",
+        email: "aisyah.ali@rimbun.local",
+        birthDate: "1994-02-03",
+      },
+    });
+    expect(editRes.status).toBe(200);
+    const editData = await editRes.json<{
+      ok: boolean;
+      account: {
+        id: string;
+        displayName: string;
+        email: string;
+        pending: boolean;
+        birthDate: string | null;
+      };
+    }>();
+    expect(editData.ok).toBe(true);
+    expect(editData.account).toMatchObject({
+      id: account.id,
+      displayName: "Aisyah Binti Ali",
+      email: "aisyah.ali@rimbun.local",
+      pending: false,
+      birthDate: "1994-02-03",
+    });
+
+    // Existing session sees the updated profile; login moves to the new email.
+    const profilesAfter = await req("/api/profiles", { cookie: userCookie });
+    expect(profilesAfter.status).toBe(200);
+    const afterData = await profilesAfter.json<{
+      profiles: Array<{ name: string; birthDate: string | null }>;
+    }>();
+    expect(afterData.profiles[0]).toMatchObject({
+      name: "Aisyah Binti Ali",
+      birthDate: "1994-02-03",
+    });
+    const loginNewEmail = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "aisyah.ali@rimbun.local", password: "FamilyPass123!" },
+    });
+    expect(loginNewEmail.status).toBe(200);
+    const loginOldEmail = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "aisyah@rimbun.local", password: "FamilyPass123!" },
+    });
+    expect(loginOldEmail.status).toBe(401);
+
+    // Email collisions are rejected on edit.
+    const editConflict = await req(`/api/family/accounts/${second.id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      json: { email: "aisyah.ali@rimbun.local" },
+    });
+    expect(editConflict.status).toBe(409);
+
+    // A second ADMIN cannot list or edit the first admin's family accounts.
+    const admin2Create = await req("/api/admin/users", {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        email: "admin2@rimbun.local",
+        displayName: "Admin Dua",
+        role: "ADMIN",
+        mode: "TEMP_PASSWORD",
+        temporaryPassword: "Admin2Pass1!",
+      },
+    });
+    expect(admin2Create.status).toBe(201);
+    const admin2Login = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "admin2@rimbun.local", password: "Admin2Pass1!" },
+    });
+    const admin2Changed = await req("/api/auth/change-password", {
+      method: "POST",
+      cookie: extractCookie(admin2Login),
+      json: { currentPassword: "Admin2Pass1!", newPassword: "Admin2Pass2!" },
+    });
+    const admin2Cookie = extractCookie(admin2Changed);
+    const admin2List = await req("/api/family/accounts", { cookie: admin2Cookie });
+    expect(admin2List.status).toBe(200);
+    expect((await admin2List.json<{ accounts: unknown[] }>()).accounts).toHaveLength(0);
+    const admin2Edit = await req(`/api/family/accounts/${second.id}`, {
+      method: "PATCH",
+      cookie: admin2Cookie,
+      json: { displayName: "Not Mine" },
+    });
+    expect(admin2Edit.status).toBe(404);
+
+    // Unknown and deactivated accounts look "none" to lookup and cannot run setup-account.
+    const lookupUnknown = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "unknown@rimbun.local" },
+    });
+    expect(await lookupUnknown.json()).toEqual({ state: "none" });
+
+    const deactivate = await req(`/api/admin/users/${second.id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      json: { isActive: false },
+    });
+    expect(deactivate.status).toBe(200);
+    const lookupInactive = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "aina@rimbun.local" },
+    });
+    expect(await lookupInactive.json()).toEqual({ state: "none" });
+    const setupInactive = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "aina@rimbun.local", password: "InactivePass123!" },
+    });
+    expect(setupInactive.status).toBe(404);
+  });
+
+  it("self-heals a missing SELF profile and settings row during setup-account", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const adminCookie = extractCookie(setupRes);
+
+    const createRes = await req("/api/family/accounts", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { displayName: "Hafiz", email: "hafiz@rimbun.local" },
+    });
+    const { account } = await createRes.json<{ account: { id: string } }>();
+
+    // Simulate a legacy/partial pending account with no SELF profile or settings row.
+    await env.DB.prepare("DELETE FROM profiles WHERE owner_user_id = ?").bind(account.id).run();
+    await env.DB.prepare("DELETE FROM user_settings WHERE user_id = ?").bind(account.id).run();
+
+    const setupAccount = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "hafiz@rimbun.local", password: "HafizPass123!" },
+    });
+    expect(setupAccount.status).toBe(200);
+    const cookie = extractCookie(setupAccount);
+
+    const profilesRes = await req("/api/profiles", { cookie });
+    expect(profilesRes.status).toBe(200);
+    const profilesData = await profilesRes.json<{
+      profiles: Array<{ name: string; type: string; birthDate: string | null }>;
+    }>();
+    expect(profilesData.profiles).toHaveLength(1);
+    expect(profilesData.profiles[0]).toMatchObject({
+      name: "Hafiz",
+      type: "SELF",
+      birthDate: null,
+    });
+
+    const settingsRes = await req("/api/settings", { cookie });
+    expect(settingsRes.status).toBe(200);
+    expect(
+      (await settingsRes.json<{ settings: { language: string } }>()).settings.language,
+    ).toBe("ms");
+  });
+
+  it("patches transactions with create-level validation and recalculates balances automatically", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const cookie = extractCookie(setupRes);
+    const { profileId } = await setupRes.json<{ profileId: string }>();
+
+    const ledgerRes = await req(`/api/profiles/${profileId}/ledgers`, {
+      method: "POST",
+      cookie,
+      json: { fundCode: "ASB", zakatClass: "A" },
+    });
+    const { ledger } = await ledgerRes.json<{ ledger: { id: string } }>();
+
+    const createRes = await req(`/api/ledgers/${ledger.id}/transactions`, {
+      method: "POST",
+      cookie,
+      json: {
+        txnType: "DEPOSIT",
+        amountRm: 1000,
+        txnDate: "2026-03-01",
+        referenceNo: "REF-1",
+        notes: "Initial",
+      },
+    });
+    expect(createRes.status).toBe(201);
+    const { transaction: created } = await createRes.json<{ transaction: { id: string } }>();
+    const txnUrl = `/api/ledgers/${ledger.id}/transactions/${created.id}`;
+
+    const before = await req(`/api/ledgers/${ledger.id}/transactions?fyEndYear=2026`, { cookie });
+    const beforeData = await before.json<{ bmb: { endingBalance: number } }>();
+    expect(beforeData.bmb.endingBalance).toBe(1000);
+
+    // Full edit: every editable field changes.
+    const patchRes = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: {
+        txnType: "OPENING_BALANCE",
+        amountRm: 2500,
+        txnDate: "2026-01-15",
+        referenceNo: "REF-2",
+        notes: "Edited",
+      },
+    });
+    expect(patchRes.status).toBe(200);
+    const patchData = await patchRes.json<{
+      ok: boolean;
+      transaction: {
+        id: string;
+        ledgerId: string;
+        txnType: string;
+        amountRm: number;
+        txnDate: string;
+        referenceNo: string | null;
+        notes: string | null;
+        receiptId: string | null;
+        receiptUrl: string | null;
+      };
+    }>();
+    expect(patchData.ok).toBe(true);
+    expect(patchData.transaction).toMatchObject({
+      id: created.id,
+      ledgerId: ledger.id,
+      txnType: "OPENING_BALANCE",
+      amountRm: 2500,
+      txnDate: "2026-01-15",
+      referenceNo: "REF-2",
+      notes: "Edited",
+      receiptId: null,
+      receiptUrl: null,
+    });
+
+    // No stored aggregates: the next read recomputes BMB from the edited row.
+    const readRes = await req(`/api/ledgers/${ledger.id}/transactions?fyEndYear=2026`, {
+      cookie,
+    });
+    const readData = await readRes.json<{
+      bmb: { endingBalance: number };
+      transactions: Array<{
+        id: string;
+        txnType: string;
+        amountRm: number;
+        txnDate: string;
+        referenceNo: string | null;
+        notes: string | null;
+      }>;
+    }>();
+    expect(readData.bmb.endingBalance).toBe(2500);
+    expect(readData.transactions[0]).toMatchObject({
+      id: created.id,
+      txnType: "OPENING_BALANCE",
+      amountRm: 2500,
+      txnDate: "2026-01-15",
+      referenceNo: "REF-2",
+      notes: "Edited",
+    });
+
+    // Partial edit keeps the unsupplied fields; explicit null clears optional fields.
+    const partialRes = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: { notes: "Only notes changed" },
+    });
+    expect(partialRes.status).toBe(200);
+    expect(
+      (await partialRes.json<{ transaction: Record<string, unknown> }>()).transaction,
+    ).toMatchObject({
+      txnType: "OPENING_BALANCE",
+      amountRm: 2500,
+      txnDate: "2026-01-15",
+      referenceNo: "REF-2",
+      notes: "Only notes changed",
+    });
+
+    const clearRes = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: { referenceNo: null, notes: null },
+    });
+    expect(clearRes.status).toBe(200);
+    expect(
+      (await clearRes.json<{ transaction: Record<string, unknown> }>()).transaction,
+    ).toMatchObject({ referenceNo: null, notes: null });
+
+    // Receipts use the same uploader-ownership rule as create and can be cleared.
+    const receiptForm = new FormData();
+    receiptForm.append(
+      "file",
+      new File([new Uint8Array([1, 2, 3])], "resit.jpg", { type: "image/jpeg" }),
+    );
+    const upload = await req("/api/receipts/extract", {
+      method: "POST",
+      cookie,
+      body: receiptForm,
+    });
+    expect(upload.status).toBe(200);
+    const { receiptId } = await upload.json<{ receiptId: string }>();
+
+    const attachReceipt = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: { receiptId },
+    });
+    expect(attachReceipt.status).toBe(200);
+    expect(
+      (
+        await attachReceipt.json<{
+          transaction: { receiptId: string | null; receiptUrl: string | null };
+        }>()
+      ).transaction,
+    ).toMatchObject({ receiptId, receiptUrl: `/api/receipts/${receiptId}/file` });
+
+    const unknownReceipt = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: { receiptId: "receipt-that-does-not-exist" },
+    });
+    expect(unknownReceipt.status).toBe(400);
+
+    const detachReceipt = await req(txnUrl, {
+      method: "PATCH",
+      cookie,
+      json: { receiptId: null },
+    });
+    expect(detachReceipt.status).toBe(200);
+    expect(
+      (
+        await detachReceipt.json<{
+          transaction: { receiptId: string | null; receiptUrl: string | null };
+        }>()
+      ).transaction,
+    ).toMatchObject({ receiptId: null, receiptUrl: null });
+
+    // Validation mirrors create.
+    for (const invalid of [
+      { txnType: "BOGUS" },
+      { amountRm: 0 },
+      { amountRm: -5 },
+      { txnDate: "2026-02-30" },
+      { txnDate: "15-01-2026" },
+      { referenceNo: "R".repeat(81) },
+      { notes: "N".repeat(301) },
+    ]) {
+      const res = await req(txnUrl, { method: "PATCH", cookie, json: invalid });
+      expect(res.status, JSON.stringify(invalid)).toBe(400);
+    }
+
+    const afterInvalid = await req(`/api/ledgers/${ledger.id}/transactions?fyEndYear=2026`, {
+      cookie,
+    });
+    const afterInvalidData = await afterInvalid.json<{
+      bmb: { endingBalance: number };
+      transactions: Array<{ amountRm: number; notes: string | null; txnDate: string }>;
+    }>();
+    expect(afterInvalidData.bmb.endingBalance).toBe(2500);
+    expect(afterInvalidData.transactions[0]).toMatchObject({
+      amountRm: 2500,
+      txnDate: "2026-01-15",
+      notes: null,
+    });
+
+    const unauth = await req(txnUrl, { method: "PATCH", json: { notes: "x" } });
+    expect(unauth.status).toBe(401);
+
+    const unknownTxn = await req(
+      `/api/ledgers/${ledger.id}/transactions/${crypto.randomUUID()}`,
+      { method: "PATCH", cookie, json: { notes: "x" } },
+    );
+    expect(unknownTxn.status).toBe(404);
+  });
+
+  it("restricts transaction edits to the ledger owner and the matching ledger", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const adminCookie = extractCookie(setupRes);
+
+    // Spouse (VIEW_ONLY) and an unrelated user.
+    const spouseCreate = await req("/api/admin/users", {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        email: "pasangan@rimbun.local",
+        displayName: "Aisyah",
+        role: "USER",
+        mode: "TEMP_PASSWORD",
+        temporaryPassword: "Password123!",
+      },
+    });
+    expect(spouseCreate.status).toBe(201);
+    const spouseLogin = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "pasangan@rimbun.local", password: "Password123!" },
+    });
+    const spouseCookie = extractCookie(
+      await req("/api/auth/change-password", {
+        method: "POST",
+        cookie: extractCookie(spouseLogin),
+        json: { currentPassword: "Password123!", newPassword: "Password456!" },
+      }),
+    );
+
+    const outsiderCreate = await req("/api/admin/users", {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        email: "luar@rimbun.local",
+        displayName: "Orang Luar",
+        role: "USER",
+        mode: "TEMP_PASSWORD",
+        temporaryPassword: "Password123!",
+      },
+    });
+    expect(outsiderCreate.status).toBe(201);
+    const outsiderLogin = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "luar@rimbun.local", password: "Password123!" },
+    });
+    const outsiderCookie = extractCookie(
+      await req("/api/auth/change-password", {
+        method: "POST",
+        cookie: extractCookie(outsiderLogin),
+        json: { currentPassword: "Password123!", newPassword: "Password456!" },
+      }),
+    );
+
+    const profileRes = await req("/api/profiles", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { name: "Tabung Adam", birthDate: "2008-05-12" },
+    });
+    expect(profileRes.status).toBe(201);
+    const { profile } = await profileRes.json<{ profile: { id: string } }>();
+
+    const asbLedgerRes = await req(`/api/profiles/${profile.id}/ledgers`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { fundCode: "ASB", zakatClass: "A" },
+    });
+    const { ledger: asbLedger } = await asbLedgerRes.json<{ ledger: { id: string } }>();
+    const asmLedgerRes = await req(`/api/profiles/${profile.id}/ledgers`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { fundCode: "ASM", zakatClass: "A" },
+    });
+    const { ledger: asmLedger } = await asmLedgerRes.json<{ ledger: { id: string } }>();
+
+    const asbTxnRes = await req(`/api/ledgers/${asbLedger.id}/transactions`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { txnType: "DEPOSIT", amountRm: 1000, txnDate: "2026-03-01" },
+    });
+    expect(asbTxnRes.status).toBe(201);
+    const { transaction: asbTxn } = await asbTxnRes.json<{ transaction: { id: string } }>();
+    const asmTxnRes = await req(`/api/ledgers/${asmLedger.id}/transactions`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { txnType: "DEPOSIT", amountRm: 500, txnDate: "2026-03-01" },
+    });
+    expect(asmTxnRes.status).toBe(201);
+    const { transaction: asmTxn } = await asmTxnRes.json<{ transaction: { id: string } }>();
+
+    const shareRes = await req(`/api/profiles/${profile.id}/shares`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { email: "pasangan@rimbun.local" },
+    });
+    expect(shareRes.status).toBe(201);
+
+    // VIEW_ONLY share -> 403.
+    const spousePatch = await req(`/api/ledgers/${asbLedger.id}/transactions/${asbTxn.id}`, {
+      method: "PATCH",
+      cookie: spouseCookie,
+      json: { notes: "should fail" },
+    });
+    expect(spousePatch.status).toBe(403);
+
+    // No access to the ledger at all -> 404.
+    const outsiderPatch = await req(`/api/ledgers/${asbLedger.id}/transactions/${asbTxn.id}`, {
+      method: "PATCH",
+      cookie: outsiderCookie,
+      json: { notes: "should fail" },
+    });
+    expect(outsiderPatch.status).toBe(404);
+
+    // A transaction id must belong to the ledger in the URL, even for the owner.
+    const crossLedgerPatch = await req(`/api/ledgers/${asmLedger.id}/transactions/${asbTxn.id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      json: { notes: "wrong ledger" },
+    });
+    expect(crossLedgerPatch.status).toBe(404);
+
+    // The owner cannot link another user's receipt when editing.
+    const outsiderForm = new FormData();
+    outsiderForm.append(
+      "file",
+      new File([new Uint8Array([9, 9, 9])], "luar.jpg", { type: "image/jpeg" }),
+    );
+    const outsiderUpload = await req("/api/receipts/extract", {
+      method: "POST",
+      cookie: outsiderCookie,
+      body: outsiderForm,
+    });
+    expect(outsiderUpload.status).toBe(200);
+    const { receiptId: outsiderReceiptId } = await outsiderUpload.json<{ receiptId: string }>();
+    const foreignReceiptPatch = await req(
+      `/api/ledgers/${asbLedger.id}/transactions/${asbTxn.id}`,
+      { method: "PATCH", cookie: adminCookie, json: { receiptId: outsiderReceiptId } },
+    );
+    expect(foreignReceiptPatch.status).toBe(400);
+
+    // Owner edit succeeds.
+    const ownerPatch = await req(`/api/ledgers/${asbLedger.id}/transactions/${asbTxn.id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      json: { notes: "owner edit" },
+    });
+    expect(ownerPatch.status).toBe(200);
+
+    // The ASM transaction was untouched by the failed cross-ledger attempt.
+    const asmRead = await req(`/api/ledgers/${asmLedger.id}/transactions`, { cookie: adminCookie });
+    const asmReadData = await asmRead.json<{
+      transactions: Array<{ id: string; notes: string | null }>;
+    }>();
+    expect(asmReadData.transactions).toHaveLength(1);
+    expect(asmReadData.transactions[0]).toMatchObject({ id: asmTxn.id, notes: null });
+  });
+
+  it("lets the new owner edit a transferred transaction while keeping its existing receipt", async () => {
+    const setupRes = await req("/api/auth/setup", {
+      method: "POST",
+      json: { email: "admin@rimbun.local", displayName: "Ahmad", password: "Password123!" },
+    });
+    const adminCookie = extractCookie(setupRes);
+
+    const childCreate = await req("/api/admin/users", {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        email: "anak@rimbun.local",
+        displayName: "Adam",
+        role: "USER",
+        mode: "TEMP_PASSWORD",
+        temporaryPassword: "Password123!",
+      },
+    });
+    expect(childCreate.status).toBe(201);
+    const childLogin = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "anak@rimbun.local", password: "Password123!" },
+    });
+    const childCookie = extractCookie(
+      await req("/api/auth/change-password", {
+        method: "POST",
+        cookie: extractCookie(childLogin),
+        json: { currentPassword: "Password123!", newPassword: "Password456!" },
+      }),
+    );
+
+    const profileRes = await req("/api/profiles", {
+      method: "POST",
+      cookie: adminCookie,
+      json: { name: "Tabung Adam", birthDate: "2008-05-12" },
+    });
+    const { profile } = await profileRes.json<{ profile: { id: string } }>();
+    const ledgerRes = await req(`/api/profiles/${profile.id}/ledgers`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { fundCode: "ASB", zakatClass: "A" },
+    });
+    const { ledger } = await ledgerRes.json<{ ledger: { id: string } }>();
+
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array([4, 5, 6])], "resit.jpg", { type: "image/jpeg" }));
+    const upload = await req("/api/receipts/extract", {
+      method: "POST",
+      cookie: adminCookie,
+      body: form,
+    });
+    expect(upload.status).toBe(200);
+    const { receiptId } = await upload.json<{ receiptId: string }>();
+
+    const txnRes = await req(`/api/ledgers/${ledger.id}/transactions`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: {
+        txnType: "DEPOSIT",
+        amountRm: 1000,
+        txnDate: "2026-03-01",
+        receiptId,
+      },
+    });
+    expect(txnRes.status).toBe(201);
+    const { transaction: txn } = await txnRes.json<{ transaction: { id: string } }>();
+
+    const transferRes = await req(`/api/profiles/${profile.id}/transfer`, {
+      method: "POST",
+      cookie: adminCookie,
+      json: { targetEmail: "anak@rimbun.local" },
+    });
+    expect(transferRes.status).toBe(200);
+
+    // The receipt belongs to the previous owner, but keeping the existing link is not a change.
+    const keepRes = await req(`/api/ledgers/${ledger.id}/transactions/${txn.id}`, {
+      method: "PATCH",
+      cookie: childCookie,
+      json: { notes: "edited by new owner", receiptId },
+    });
+    expect(keepRes.status).toBe(200);
+    expect(
+      (
+        await keepRes.json<{
+          transaction: { notes: string | null; receiptId: string | null };
+        }>()
+      ).transaction,
+    ).toMatchObject({ notes: "edited by new owner", receiptId });
+
+    // Linking a different receipt still requires uploader ownership.
+    const form2 = new FormData();
+    form2.append("file", new File([new Uint8Array([7, 8, 9])], "resit2.jpg", { type: "image/jpeg" }));
+    const upload2 = await req("/api/receipts/extract", {
+      method: "POST",
+      cookie: adminCookie,
+      body: form2,
+    });
+    const { receiptId: otherReceiptId } = await upload2.json<{ receiptId: string }>();
+    const swapRes = await req(`/api/ledgers/${ledger.id}/transactions/${txn.id}`, {
+      method: "PATCH",
+      cookie: childCookie,
+      json: { receiptId: otherReceiptId },
+    });
+    expect(swapRes.status).toBe(400);
   });
 });

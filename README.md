@@ -10,9 +10,9 @@
 
 **Rimbun** ialah Aplikasi Web Progresif (PWA) peribadi berciri *self-hosted* yang dibina di atas **satu Cloudflare Worker** (API + SPA) untuk kekal dalam **Cloudflare Free Tier (RM0/bulan)**. Ia membantu pengguna menjejaki caruman bulanan, menganggar dividen berdasarkan **Purata Baki Minimum Bulanan (BMB)**, mengurus anggaran zakat Kelas A, mengurus sub-profil anak, dan menyimulasikan unjuran pertumbuhan jangka panjang (**1 hingga 100 tahun**).
 
-![Pratonton antara muka Rimbun — enam skrin utama](docs/assets/overview.png)
+![Pratonton antara muka Rimbun — enam skrin utama reka bentuk baharu](docs/assets/overview-redesign.png)
 
-*Enam skrin utama daripada aplikasi sebenar dengan data demo sintetik: Ringkasan, Lejar, Resit AI, Unjuran, Zakat dan Mod Cerah.*
+*Enam skrin utama reka bentuk baharu dengan data demo sintetik: Ringkasan, Lejar, Butiran Lejar, Unjuran, Zakat dan Keluarga — mod cerah, Bahasa Melayu.*
 
 ## Ciri Utama
 
@@ -23,9 +23,10 @@
 - **Zakat tahunan Kelas A** — gabungan pegangan tunai Kelas A dan ASBF; nisab, kadar, kaedah (`HARTA` / `MUSTAGHALLAT`) dan haul 354 hari diambil kira; pegangan Kelas B dikecualikan. Zakat Kelas A tidak ditolak secara automatik daripada baki atau unjuran.
 - **Unjuran 1–100 tahun** — simulasi di pihak klien dengan baki permulaan, caruman bulanan, peraturan caruman 1hb, kadar dividen, Kelas A/B dan pilihan labur semula dividen; output carta, jadual tahun-demi-tahun dan eksport CSV.
 - **Resit AI** — muat naik atau tangkap imej/PDF resit; fail dipadatkan dan disimpan dalam R2, Workers AI mengembalikan draf pre-fill untuk disemak, dan borang manual digunakan jika AI tidak tersedia.
-- **Profil & perkongsian** — profil sendiri, sub-profil anak, kongsi `VIEW_ONLY` melalui emel, batal kongsi dan serah sub-profil menjadi akaun utama; API menguatkuasakan akses baca sahaja.
-- **Kawalan akses & audit** — akaun ADMIN pertama dicipta melalui halaman persediaan awal; selepas itu pengguna baharu dicipta oleh ADMIN melalui kata laluan sementara atau pautan jemputan 24 jam; tindakan penting direkodkan dalam log audit.
-- **PWA & tema** — manifest dan service worker dengan cache shell serta sepanduk kemas kini (tiada *silent reload*), tema gelap/cerah dan nombor tabular.
+- **Profil & perkongsian** — profil sendiri, sub-profil anak, **akaun utama keluarga** (emel + kata laluan ditetapkan pada log masuk pertama), kongsi `VIEW_ONLY` melalui emel dan batal kongsi; API menguatkuasakan akses baca sahaja.
+- **Kawalan akses & audit** — akaun ADMIN pertama dicipta melalui halaman persediaan awal; selepas itu ADMIN menambah akaun utama keluarga melalui **Keluarga** dan pengguna menetapkan kata laluan pada log masuk pertama. Pautan jemputan 24 jam masih disokong oleh API untuk keserasian. Tindakan penting direkodkan dalam log audit.
+- **PWA & tema** — manifest dan service worker dengan cache shell serta sepanduk kemas kini (tiada *silent reload*), tema gelap/cerah, **Bahasa Melayu / English** dan nombor tabular.
+- **Antara muka baharu (FigCraft 2026)** — 18 skrin mudah alih baharu dengan navigasi bawah, helaian bawah (*sheet*), token warna Figtree, mod cerah/gelap dan susun atur lajur berpusat yang responsif untuk telefon dan tablet. Kod berada di `apps/web/src/v2/`.
 - **Ikon & favicon** — `favicon.ico`/SVG/PNG, `apple-touch-icon` dan ikon PWA 192/512/maskable dijana daripada satu mark tunas emas yang selaras dengan header; semuanya dijana semula dengan `pnpm icons`.
 
 ## Enjin Kewangan
@@ -310,7 +311,7 @@ Dokumentasi modular kini terdiri daripada 9 fail Markdown (termasuk README ini):
 | Fail 3 | `docs/02-FINANCE-ENGINE.md` | [Spesifikasi Enjin Kewangan (finance-core)](docs/02-FINANCE-ENGINE.md) | Spesifikasi `packages/finance-core` (BMB, Zakat, Unjuran) |
 | Fail 4 | `docs/03-ARCHITECTURE-AND-DB.md` | [Seni Bina Cloudflare & Skema D1](docs/03-ARCHITECTURE-AND-DB.md) | Seni bina Single Worker, `wrangler.jsonc` & skema D1 |
 | Fail 5 | `docs/04-API-AND-AI-RECEIPTS.md` | [Kontrak API & Aliran Resit AI](docs/04-API-AND-AI-RECEIPTS.md) | Kontrak REST API & aliran OCR Resit (R2 + Workers AI) |
-| Fail 6 | `docs/05-UI-DESIGN-AND-PWA.md` | [Sistem Reka Bentuk UI & PWA](docs/05-UI-DESIGN-AND-PWA.md) | Token tema Binance (Dark/Light) & polisi PWA |
+| Fail 6 | `docs/05-UI-DESIGN-AND-PWA.md` | [Sistem Reka Bentuk UI & PWA](docs/05-UI-DESIGN-AND-PWA.md) | Reka bentuk FigCraft 2026 (Dark/Light, BM/EN) & polisi PWA |
 | Fail 7 | `docs/06-SELFHOST-RUNBOOK.md` | [Runbook Operasi & Self-Host](docs/06-SELFHOST-RUNBOOK.md) | Panduan pemasangan, CI Cloudflare, migrasi & naik taraf |
 | Fail 8 | `docs/07-ROADMAP-AND-QA.md` | [Pelan MVP & Senarai Semak QA](docs/07-ROADMAP-AND-QA.md) | Fasa MVP, senarai semak ujian kritikal & rujukan |
 | Fail 9 | `docs/08-SYSTEM-ANALYSIS.md` | [Analisis Sistem Dilaksanakan](docs/08-SYSTEM-ANALYSIS.md) | Analisis pelaksanaan, bukti ujian, penemuan & status penyelesaian |

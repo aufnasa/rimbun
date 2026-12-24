@@ -1,54 +1,70 @@
 # Sistem Reka Bentuk UI & PWA
 
-> **Tujuan Pembangunan:** Panduan pembangunan *frontend* (`apps/web`) merangkumi token warna gaya Binance, tipografi kewangan, dan kitar hayat Service Worker PWA.
+> **Tujuan Pembangunan:** Panduan *frontend* (`apps/web`) untuk reka bentuk FigCraft 2026 yang baharu — token warna, tipografi, susun atur mudah alih/tablet, aliran akaun keluarga, bahasa dan kitar hayat Service Worker PWA.
 
-## 1. Sistem Token Warna (Gaya Binance)
+## 1. Reka Bentuk Semasa — FigCraft 2026
 
-Reka bentuk berteraskan *dark-first fintech* dengan permukaan rata (*flat surfaces*), garisan halus (*hairline borders*), kontras angka tinggi, dan sokongan *toggle Light Mode*.
+Antara muka baharu berada di **`apps/web/src/v2/`** dan menggantikan gaya Binance lama. `apps/web/src/main.tsx` hanya memuatkan `v2/styles.css` dan `v2/App.tsx`; fail lama dikekalkan sebagai rujukan tetapi tidak lagi dimuatkan. Sumber reka bentuk: `apps/web/src/v2/styles.css` (+ `screens/*.css`).
 
-| Peranan Token CSS | Dark Mode (Lalai) | Light Mode | Kegunaan Utama |
-| --- | --- | --- | --- |
-| `--bg-canvas` | `#0B0E11` | `#FAFAFA` | Latar belakang utama aplikasi |
-| `--bg-surface` | `#1E2329` | `#FFFFFF` | Kad lejar, bekas graf, panel ringkasan |
-| `--bg-elevated` | `#2B3139` | `#F5F5F5` | Modal, *dropdown*, bar navigasi aktif |
-| `--border-hairline` | `#2B3139` | `#EAECEF` | Garisan pemisah jadual dan kad |
-| `--accent-primary` | `#FCD535` | `#FCD535` | Latar butang tindakan utama (*Primary CTA*), isian graf |
-| `--accent-text` | `#FCD535` | `#7A6100` | Teks/ikon beraksen, garis graf, tab aktif (kontras AA) |
-| `--accent-hover` | `#F0B90B` | `#F0B90B` | Keadaan *hover* / aktif bagi butang utama |
-| `--text-primary` | `#EAECEF` | `#181A20` | Tajuk, jumlah baki, angka utama |
-| `--text-secondary` | `#848E9C` | `#5F6877` | Label metadata, tarikh, teks bantuan |
-| `--semantic-positive` | `#0ECB81` | `#067647` | Caruman masuk, anggaran dividen, pertumbuhan |
-| `--semantic-negative` | `#F6465D` | `#B42318` | Pengeluaran, transaksi `Bayaran Zakat`, amaran |
+### Token warna (`styles.css`)
 
-### Garis Panduan Komponen & Tipografi
+Mod cerah ialah mod lalai pelayar baharu; pengguna boleh menukar **Mod gelap** dalam **Tetapan** (pilihan disimpan pada peranti). Token mengikut tema FigCraft:
 
-- **Angka Sejajar:** Wajib guna `font-variant-numeric: tabular-nums;` pada semua amaun RM, peratusan, dan jadual BMB.
-- **Kontras CTA:** Teks di atas butang `--accent-primary` (`#FCD535`) wajib menggunakan warna `#181A20`.
-- **Navigasi Mudah Alih (*Bottom Nav*):** **Ringkasan**, **Lejar**, **+ Resit** (butang terapung `#FCD535`), **Unjuran**, dan **Zakat / Tetapan**, dengan ikon Tabler dan sokongan *safe area*.
-- **Platform Mudah Alih:** input 16px (elak zum iOS), `100dvh`, `overscroll-behavior`, `touch-action: manipulation`, kesan tekan `:active`, hover hanya pada `(hover: hover) and (pointer: fine)`, dan modal menjadi *bottom sheet* di telefon.
+| Peranan | Cerah | Gelap |
+| --- | --- | --- |
+| `--bg-canvas` (kanvas aplikasi) | `#FFFFFF` | `#07110C` |
+| `--bg-surface` (kad/baris) | `#FFFDF7` | `#101B14` |
+| `--bg-raised` (kad terangkat) | `#F1EADD` | `#16251C` |
+| `--bg-sheet` (helaian bawah) | `#F8F3E9` | `#0C1812` |
+| `--bg-nav` (bar navigasi) | `#FFFDF7` | `#0D1812` |
+| `--text-primary` | `#182016` | `#F6F1E6` |
+| `--text-muted` | `#556156` | `#9DAA9F` |
+| `--gold` / `--gold-text` | `#F4CA5E` / `#7A5309` | `#F4CA5E` / `#F4CA5E` |
+| `--gold-soft` (pil/nota) | `#F4CA5E33` | `#F4CA5E1F` |
+| `--mint-text` / `--mint-soft` | `#1B6B49` / `#8AD9B033` | `#8AD9B0` / `#8AD9B01A` |
+| `--border-default` / `--divider` | `#16190F14` / `#16190F0D` | `#FFFFFF14` / `#FFFFFF33` |
+| `--ink-on-gold` (teks di atas emas) | `#16190F` | `#16190F` |
+| `--chart-bar` (BMB) | `#B58416` | `#F4CA5E` |
+| `--receipt-paper` / `--receipt-ink` | `#F4ECDC` / `#16190F` | `#F4ECDC` / `#16190F` |
+
+Komponen lain menggunakan `--bg-board`, `--bg-nav`, `--control-track`, `--control-handle`, `--control-thumb`, `--scrim` dan `--app-max` (`430px`).
+
+### Tipografi & susun atur
+
+- **Figtree Variable** (dibundel melalui `@fontsource-variable/figtree`), berat 500/600/700. Tajuk halaman 20/600 (lh 32), jumlah utama 32/700 (home) atau 36/600 (lejar), label 12/500, medan 16, butang footer 16/600, navigasi 12/500–600.
+- **Rujukan 390×844**; shell dihadkan kepada lajur `--app-max` 430px dan berpusat pada tablet dengan latar `--bg-board` + bayang. Tiada status bar/home indicator palsu — web menggunakan `env(safe-area-inset-*)` dan `viewport-fit=cover`.
+- **Navigasi:** tab **Ringkasan / Lejar / Rekod / Unjuran / Zakat**; butang tengah **Rekod** terapung membuka Tambah Rekod. Top bar memaparkan mark Rimbun + avatar (menu Akaun: Keluarga, Tetapan). Subhalaman menggunakan `ScreenHeader` (butang kembali) dan `ActionBar` melekat di bawah.
+- **Helaian bawah (`Sheet`)** untuk Log masuk, Akaun baharu, pemilih, sijil ASBF, padam dan lain-lain; fokus terperangkap, `Esc`/skrim menutup, fokus dipulihkan.
+- **Platform mudah alih:** input 16px, `100dvh`, `overscroll-behavior: none`, `touch-action: manipulation`, `:active` press feedback, `:hover` hanya pada `(hover: hover) and (pointer: fine)`, `user-select: none` pada kawalan sahaja.
+- **Aksesibiliti:** label medan bersambung (`htmlFor`/`useId`), `aria-invalid`, peranan dialog/switch/listbox, `aria-current` pada tab, `role="status"` untuk toast.
+
+### Skrin & aliran baharu
+
+- **Ringkasan / Lejar / Butiran Lejar** — jumlah pegangan, dividen, sijil ASBF dan zakat; carta BMB 12 bulan; ASBF sijil (tambah/padam); transaksi boleh disunting (butang hanya untuk pemilik).
+- **Rekod** — Tambah/Edit Rekod dengan Imbas Resit (AI pre-fill + fallback manual), jenis transaksi, jumlah, tarikh, rujukan, nota; padam rekod.
+- **Unjuran / Zakat / Tetapan Zakat** — enjin unjuran sebenar; senarai pralihat pegangan zakat; tetapan nisab/kadar/kaedah.
+- **Keluarga** — profil keluarga + akaun utama (emel) + perkongsian `VIEW_ONLY`; **Tambah/Edit Ahli Keluarga** untuk akaun utama atau sub-profil.
+- **Log masuk** — emel dahulu: akaun sedia ada → kata laluan; akaun baharu (dicipta ADMIN melalui Keluarga) → tetapkan kata laluan; pautan jemputan `/invite/:token` masih disokong.
+- **Tetapan** — akaun, bahasa (**Bahasa Melayu / English**) dan Mod gelap; versi Rimbun; log keluar. Semua teks melalui `t()` dalam `v2/i18n.tsx` (kamus `EN` lengkap); bulan/tarikh dan sapaan juga mengikut bahasa.
+- **Pemetaan kod dana:** paparan menggunakan kod pendek FigCraft (`ASB3_DIDIK` → `ASB3`, `ASM2_WAWASAN` → `ASM2`, sijil ASBF → `ASBF`) melalui `fundCodeText()`; API/DB kekal dengan kod penuh.
+- **Tema & bahasa:** tema ialah pilihan peranti (`localStorage` `rimbun-theme-v2`) dan turut dihantar ke `/api/settings`; bahasa disimpan dalam D1 (`user_settings.language`) dan dimuatkan semula selepas log masuk.
 
 ## 2. Spesifikasi PWA & Polisi Kemas Kini (Tiada *Silent Reload*)
 
 ### Manifes (`apps/web/public/manifest.webmanifest`)
 
-- `name`: `"Rimbun"`
-- `short_name`: `"Rimbun"`
-- `display`: `"standalone"`
-- `background_color`: `"#0B0E11"`
-- `theme_color`: `"#1E2329"` (sepadan dengan latar header)
-- Ikon PWA: `192x192` dan `512x512` (`purpose: any`), serta `maskable` 192/512.
-- Ikon pelayar: `favicon.ico` (16/32/48/64), `favicon.svg`, favicon PNG 16/32, dan `apple-touch-icon.png` (180).
+- `name`: `"Rimbun"`, `short_name`: `"Rimbun"`, `display`: `"standalone"`.
+- `background_color`: `"#FFFFFF"`; `theme_color`: `"#FFFFFF"` (sepadan dengan permukaan atas; JS menukar `meta[name="theme-color"]` kepada `#07110C` dalam mod gelap).
+- Ikon PWA: `192x192` dan `512x512` (`purpose: any`), serta `maskable` 192/512; favicon ICO/SVG/PNG dan `apple-touch-icon.png` (180).
 
 ### Logo & Set Ikon
 
-- **Mark:** tunas tiga daun (Tabler Icons `plant-2`, MIT) di atas tile emas bergradien dengan sorotan lembut; mark dan warna gelap yang sama digunakan pada header aplikasi.
-- **Set:** `icon.svg` (full-bleed) dan `favicon.svg` (tile bertepi bulat untuk tab pelayar); favicon/ICO dan PNG 16/32 menggunakan latar lutsinar di luar tile, manakala `apple-touch-icon` dan ikon PWA menggunakan latar penuh. Varian `maskable` mengecilkan mark supaya kekal dalam zon selamat.
-- **Penjanaan:** kesemua fail dijana daripada satu sumber SVG melalui `scripts/generate-icons.mjs` — jalankan `pnpm icons`. Jangan edit PNG/ICO secara manual; ubah skrip dan jana semula.
-- **Kemas kini cache:** apabila set ikon berubah, naikkan `CACHE_NAME` dalam `apps/web/src/sw.ts` (kini `rimbun-shell-v3`) supaya ikon lama dalam cache shell dibuang selepas pengguna menerima kemas kini PWA.
+- **Mark:** tunas tiga daun (Tabler Icons `plant-2`, MIT) di atas tile emas bergradien dengan sorotan lembut; digunakan dalam header/top bar dan skrin log masuk.
+- **Penjanaan:** semua fail dijana daripada satu sumber SVG melalui `scripts/generate-icons.mjs` — jalankan `pnpm icons`. Jangan edit PNG/ICO secara manual.
+- **Kemas kini cache:** naikkan `CACHE_NAME` dalam `apps/web/src/sw.ts` (kini `rimbun-shell-v4`) apabila set aset shell berubah.
 
 ### Kitar Hayat Service Worker (`apps/web/src/sw.ts`)
 
-- **Dilarang *Silent Reload*:** Service Worker **tidak boleh** memanggil `self.skipWaiting()` secara automatik dalam acara `install` dan klien **tidak boleh** memanggil `window.location.reload()` secara senyap.
-- **Aliran Disahkan Pengguna:**
-  1. Apabila Service Worker baharu berada dalam status `waiting`, SPA memaparkan sepanduk tidak mengganggu: *"Versi baharu Rimbun tersedia. Kemas kini sekarang?"*
-  2. Hanya apabila pengguna menekan **Kemas Kini Sekarang**, klien menghantar mesej `SKIP_WAITING` kepada Service Worker dan memuat semula halaman sebaik acara `controllerchange` berlaku. Ini mengelakkan kehilangan input borang atau muat naik resit yang sedang berjalan.
+- **Tiada *silent reload*:** `skipWaiting()` tidak dipanggil automatik semasa `install`; klien tidak memuat semula secara senyap.
+- **Aliran disahkan pengguna:** apabila worker baharu `waiting`, `v2/SwUpdate.tsx` memaparkan sepanduk *"Versi baharu Rimbun tersedia. Kemas kini sekarang?"*. Hanya selepas pengguna menekan **Kemas kini**, klien menghantar `SKIP_WAITING` dan memuat semula pada `controllerchange`.
+- **Pendaftaran:** `SwUpdateBanner` mendaftar `/sw.js` dalam build produksi (tidak didaftarkan dalam `vite dev`).

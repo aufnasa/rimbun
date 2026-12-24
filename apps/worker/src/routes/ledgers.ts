@@ -58,6 +58,20 @@ const createTxnSchema = z.object({
   receiptId: z.string().max(80).optional().nullable(),
 });
 
+// Editing reuses the create rules for every field that is supplied.
+const patchTxnSchema = z.object({
+  txnType: z.enum(txnTypes).optional(),
+  amountRm: z.number().positive("Jumlah mesti melebihi RM0.00").max(100_000_000).optional(),
+  txnDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tarikh wajib YYYY-MM-DD")
+    .refine(isCalendarDate, "Tarikh tidak sah")
+    .optional(),
+  referenceNo: z.string().max(80).optional().nullable(),
+  notes: z.string().max(300).optional().nullable(),
+  receiptId: z.string().min(1, "Rujukan resit tidak sah.").max(80).optional().nullable(),
+});
+
 export const fundsRoutes = new Hono<AppEnv>();
 
 fundsRoutes.get("/", async (c) => {
@@ -425,6 +439,100 @@ ledgerRoutes.post("/:id/transactions", async (c) => {
     },
     201,
   );
+});
+
+ledgerRoutes.patch("/:id/transactions/:txnId", async (c) => {
+  const user = c.get("user")!;
+  const ledgerId = c.req.param("id");
+  const txnId = c.req.param("txnId");
+  const { ledger, access } = await loadLedgerWithAccess(c.env.DB, ledgerId, user.id);
+  if (!ledger || access === "NONE") {
+    return c.json({ error: "Lejar tidak dijumpai." }, 404);
+  }
+  if (access !== "OWNER") {
+    return c.json({ error: "Akses lihat sahaja tidak dibenarkan menyunting transaksi." }, 403);
+  }
+
+  const existing = await c.env.DB.prepare(
+    `SELECT id, ledger_id, txn_type, amount_rm, txn_date, reference_no, notes, receipt_id
+     FROM transactions WHERE id = ? AND ledger_id = ?`,
+  )
+    .bind(txnId, ledgerId)
+    .first<{
+      id: string;
+      ledger_id: string;
+      txn_type: TxnType;
+      amount_rm: number;
+      txn_date: string;
+      reference_no: string | null;
+      notes: string | null;
+      receipt_id: string | null;
+    }>();
+  if (!existing) {
+    return c.json({ error: "Transaksi tidak dijumpai." }, 404);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = patchTxnSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Input tidak sah." }, 400);
+  }
+
+  if (parsed.data.receiptId && parsed.data.receiptId !== existing.receipt_id) {
+    // Same ownership rule as create: only the uploader's receipts may be linked.
+    // Re-sending the already-linked receipt is allowed (e.g. after a profile transfer).
+    const receipt = await c.env.DB.prepare(
+      "SELECT id, uploaded_by_user_id FROM receipts WHERE id = ?",
+    )
+      .bind(parsed.data.receiptId)
+      .first<{ id: string; uploaded_by_user_id: string }>();
+    if (!receipt || receipt.uploaded_by_user_id !== user.id) {
+      return c.json({ error: "Rujukan resit tidak sah." }, 400);
+    }
+  }
+
+  const next = {
+    txnType: parsed.data.txnType ?? existing.txn_type,
+    amountRm: parsed.data.amountRm ?? existing.amount_rm,
+    txnDate: parsed.data.txnDate ?? existing.txn_date,
+    referenceNo:
+      parsed.data.referenceNo !== undefined ? parsed.data.referenceNo : existing.reference_no,
+    notes: parsed.data.notes !== undefined ? parsed.data.notes : existing.notes,
+    receiptId:
+      parsed.data.receiptId !== undefined ? parsed.data.receiptId : existing.receipt_id,
+  };
+
+  await c.env.DB.prepare(
+    `UPDATE transactions
+     SET txn_type = ?, amount_rm = ?, txn_date = ?, reference_no = ?, notes = ?, receipt_id = ?, updated_at = datetime('now')
+     WHERE id = ? AND ledger_id = ?`,
+  )
+    .bind(
+      next.txnType,
+      next.amountRm,
+      next.txnDate,
+      next.referenceNo,
+      next.notes,
+      next.receiptId,
+      txnId,
+      ledgerId,
+    )
+    .run();
+
+  return c.json({
+    ok: true,
+    transaction: {
+      id: existing.id,
+      ledgerId,
+      txnType: next.txnType,
+      amountRm: next.amountRm,
+      txnDate: next.txnDate,
+      referenceNo: next.referenceNo,
+      notes: next.notes,
+      receiptId: next.receiptId,
+      receiptUrl: next.receiptId ? `/api/receipts/${next.receiptId}/file` : null,
+    },
+  });
 });
 
 ledgerRoutes.delete("/:id/transactions/:txnId", async (c) => {

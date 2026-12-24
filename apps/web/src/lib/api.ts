@@ -1,7 +1,9 @@
 import type {
   AdminUserRow,
+  AuthLookupResponse,
   AuthStatusResponse,
   AuthUser,
+  FamilyAccount,
   LedgerDetailResponse,
   ProfileData,
   ReceiptExtractResponse,
@@ -59,6 +61,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  lookupAccount: (email: string) =>
+    request<AuthLookupResponse>("/api/auth/lookup", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  setupAccount: (payload: { email: string; password: string }) =>
+    request<{ user: AuthUser }>("/api/auth/setup-account", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   getInvite: (token: string) =>
     request<{ email: string; displayName: string; role: string; expiresAt: string }>(
       `/api/auth/invite/${encodeURIComponent(token)}`,
@@ -74,6 +86,11 @@ export const api = {
   createProfile: (payload: { name: string; birthDate?: string | null }) =>
     request<{ profile: { id: string } }>("/api/profiles", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateProfile: (id: string, payload: { name?: string; birthDate?: string | null }) =>
+    request<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(id)}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
   deleteProfile: (id: string) =>
@@ -92,6 +109,20 @@ export const api = {
     request<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(profileId)}/transfer`, {
       method: "POST",
       body: JSON.stringify({ targetEmail }),
+    }),
+  getFamilyAccounts: () => request<{ accounts: FamilyAccount[] }>("/api/family/accounts"),
+  createFamilyAccount: (payload: { displayName: string; email: string; birthDate?: string | null }) =>
+    request<{ account: FamilyAccount }>("/api/family/accounts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateFamilyAccount: (
+    id: string,
+    payload: { displayName?: string; email?: string; birthDate?: string | null },
+  ) =>
+    request<{ ok: boolean; account: FamilyAccount }>(`/api/family/accounts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
     }),
 
   createLedger: (
@@ -154,6 +185,22 @@ export const api = {
         method: "POST",
         body: JSON.stringify(payload),
       },
+    ),
+  updateTransaction: (
+    ledgerId: string,
+    txnId: string,
+    payload: {
+      txnType?: TxnType;
+      amountRm?: number;
+      txnDate?: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      receiptId?: string | null;
+    },
+  ) =>
+    request<{ ok: boolean; transaction: { id: string } }>(
+      `/api/ledgers/${encodeURIComponent(ledgerId)}/transactions/${encodeURIComponent(txnId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
     ),
   deleteTransaction: (ledgerId: string, txnId: string) =>
     request<{ ok: boolean }>(

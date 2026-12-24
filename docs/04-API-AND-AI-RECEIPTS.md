@@ -4,17 +4,22 @@
 
 ## 1. Kontrak REST API (`/api/*`)
 
-Semua endpoint menggunakan JSON dan dilindungi *signed HttpOnly session cookie* kecuali endpoint awam: `GET /api/health`, `GET /api/funds`, `GET /api/auth/status`, `GET /api/auth/invite/:token`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/accept-invite` dan `GET /api/system/version`. Pengguna dengan `must_change_password = 1` hanya boleh memanggil `GET /api/auth/status`, `POST /api/auth/change-password`, `POST /api/auth/logout` dan `GET /api/system/version`; endpoint lain pulangkan `403` dengan kod `PASSWORD_CHANGE_REQUIRED`. Semua respons membawa header keselamatan (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), dan permintaan tulis (POST/PATCH/PUT/DELETE) dengan header `Origin` yang berbeza asal ditolak `403`.
+Semua endpoint menggunakan JSON dan dilindungi *signed HttpOnly session cookie* kecuali endpoint awam: `GET /api/health`, `GET /api/funds`, `GET /api/auth/status`, `GET /api/auth/invite/:token`, `POST /api/auth/lookup`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/setup-account`, `POST /api/auth/accept-invite` dan `GET /api/system/version`. Pengguna dengan `must_change_password = 1` hanya boleh memanggil `GET /api/auth/status`, `POST /api/auth/change-password`, `POST /api/auth/logout` dan `GET /api/system/version`; endpoint lain pulangkan `403` dengan kod `PASSWORD_CHANGE_REQUIRED`. Semua respons membawa header keselamatan (CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), dan permintaan tulis (POST/PATCH/PUT/DELETE) dengan header `Origin` yang berbeza asal ditolak `403`.
 
 | Kategori | Kaedah & Laluan | Penerangan & Peraturan |
 | --- | --- | --- |
 | **Auth** | `GET /api/auth/status` | Semak `needsSetup: boolean` (jika `users` = 0) dan status sesi aktif. |
 | | `POST /api/auth/setup` | Cipta `ADMIN` pertama. Dikunci kekal (`403`) selepas akaun pertama wujud. |
-| | `POST /api/auth/login` | Log masuk pengguna (dilindungi *rate-limit* KV). |
+| | `POST /api/auth/lookup` | Semak keadaan emel untuk aliran log masuk berasaskan emel: `new` (belum didaftarkan), `ready` (akaun aktif) atau `none` (tiada akaun). Tidak mendedahkan kata laluan. |
+| | `POST /api/auth/login` | Log masuk pengguna (dilindungi *rate-limit* KV). Akaun `is_pending = 1` dipulangkan `409 PASSWORD_SETUP_REQUIRED`. |
+| | `POST /api/auth/setup-account` | Akaun utama keluarga yang dicipta ADMIN menetapkan kata laluan pada log masuk pertama; mengaktifkan akaun dan mencipta sesi. `409 ACCOUNT_ALREADY_SETUP` jika sudah aktif. |
 | | `POST /api/auth/logout` | Tamatkan sesi dan kosongkan *cookie*. |
 | | `POST /api/auth/change-password` | Tukar kata laluan; menaikkan `session_epoch` dan membatalkan sesi lain. |
 | | `POST /api/auth/accept-invite` | Aktifkan akaun daripada pautan jemputan. |
-| **Tetapan** | `GET / PATCH /api/settings` | Tema, nisab, kadar zakat dan kaedah zakat pengguna. |
+| **Tetapan** | `GET / PATCH /api/settings` | Tema, **bahasa (`ms` / `en`)**, nisab, kadar zakat dan kaedah zakat pengguna. |
+| **Keluarga** | `GET /api/family/accounts` | Senarai akaun utama keluarga yang dicipta oleh pentadbir (`ADMIN` sahaja). |
+| | `POST /api/family/accounts` | Cipta **akaun utama keluarga** (`displayName`, `email`, `birthDate?`) dengan `is_pending = 1`, profil `SELF` dan tetapan lalai; pengguna menetapkan kata laluan pada log masuk pertama. Emel berulang → `409`. |
+| | `PATCH /api/family/accounts/:id` | Kemas kini nama, emel atau tarikh lahir akaun utama keluarga (milik pentadbir). |
 | **Pentadbir** | `GET /api/admin/users` | Senarai pengguna (`ADMIN` sahaja). |
 | | `POST /api/admin/users` | Tambah pengguna baharu / jana pautan jemputan (`ADMIN` sahaja). |
 | | `PATCH /api/admin/users/:id` | Aktif/nyahaktif, tukar peranan atau reset kata laluan (reset membatalkan sesi sasaran). |
@@ -28,6 +33,7 @@ Semua endpoint menggunakan JSON dan dilindungi *signed HttpOnly session cookie* 
 | | `PATCH /api/ledgers/:id` | Kemas kini Kelas A/B, kadar dividen *custom*, atau sasaran bulanan. |
 | | `GET /api/ledgers/:id/transactions` | Senarai transaksi dan pecahan BMB bulanan bagi tahun kewangan dipilih. |
 | | `POST /api/ledgers/:id/transactions` | Rekod transaksi (`DEPOSIT`, `WITHDRAWAL`, `ZAKAT_PAYMENT`, `OPENING_BALANCE`, `DIVIDEND_REINVEST`). |
+| | `PATCH /api/ledgers/:id/transactions/:transactionId` | Kemas kini separa transaksi (`txnType`, `amountRm`, `txnDate`, `referenceNo`, `notes`, `receiptId`) dan kira semula BMB/dividen. |
 | **Sijil** | `GET / POST / PATCH / DELETE /api/certificates` | Pengurusan sijil pembiayaan (ASBF) bagi profil pengguna. |
 | **Resit AI** | `POST /api/receipts/extract` | Muat naik multipart ke R2, jalankan Workers AI OCR, dan pulangkan draf JSON *pre-fill*. |
 | | `GET /api/receipts/:id/file` | Alirkan fail resit dari R2. Jika resit dipautkan kepada transaksi, akses ikut pemilik/perkongsian profil semasa; jika belum dipautkan, hanya pemuat naik. |

@@ -3,6 +3,7 @@ import type { AppEnv } from "./types.js";
 import { attachAuth } from "./lib/auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { adminRoutes } from "./routes/admin.js";
+import { familyRoutes } from "./routes/family.js";
 import { profileRoutes } from "./routes/profiles.js";
 import {
   fundsRoutes,
@@ -88,6 +89,7 @@ app.get("/api/health", (c) => {
 
 app.route("/api/auth", authRoutes);
 app.route("/api/admin", adminRoutes);
+app.route("/api/family", familyRoutes);
 app.route("/api/funds", fundsRoutes);
 app.route("/api/profiles", profileRoutes);
 // Add ledger creation under /api/profiles/:id/ledgers per API contract

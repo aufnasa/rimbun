@@ -16,6 +16,7 @@ import { countActiveMonthsInFy, getCurrentFyEndYear, getTodayIsoMY, isHaulComple
 
 const patchSettingsSchema = z.object({
   theme: z.enum(["dark", "light"]).optional(),
+  language: z.enum(["ms", "en"]).optional(),
   zakatNisabRm: z.number().min(0).max(10_000_000).optional(),
   zakatRatePct: z.number().min(0.1).max(20).optional(),
   zakatMethod: z.enum(["HARTA", "MUSTAGHALLAT"]).optional(),
@@ -28,11 +29,12 @@ settingsRoutes.use("*", requireAuth);
 async function getOrCreateSettings(db: D1Database, userId: string) {
   let row = await db
     .prepare(
-      "SELECT theme, zakat_nisab_rm, zakat_rate_pct, zakat_method FROM user_settings WHERE user_id = ?",
+      "SELECT theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method FROM user_settings WHERE user_id = ?",
     )
     .bind(userId)
     .first<{
       theme: "dark" | "light";
+      language: "ms" | "en";
       zakat_nisab_rm: number;
       zakat_rate_pct: number;
       zakat_method: ZakatMethod;
@@ -41,12 +43,13 @@ async function getOrCreateSettings(db: D1Database, userId: string) {
   if (!row) {
     await db
       .prepare(
-        "INSERT OR IGNORE INTO user_settings (user_id, theme, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 38748.00, 2.50, 'HARTA')",
+        "INSERT OR IGNORE INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 'ms', 38748.00, 2.50, 'HARTA')",
       )
       .bind(userId)
       .run();
     row = {
       theme: "dark",
+      language: "ms",
       zakat_nisab_rm: 38748,
       zakat_rate_pct: 2.5,
       zakat_method: "HARTA",
@@ -55,6 +58,7 @@ async function getOrCreateSettings(db: D1Database, userId: string) {
 
   return {
     theme: row.theme,
+    language: row.language,
     zakatNisabRm: row.zakat_nisab_rm,
     zakatRatePct: row.zakat_rate_pct,
     zakatMethod: row.zakat_method,
@@ -82,6 +86,10 @@ settingsRoutes.patch("/", async (c) => {
   if (parsed.data.theme !== undefined) {
     updates.push("theme = ?");
     binds.push(parsed.data.theme);
+  }
+  if (parsed.data.language !== undefined) {
+    updates.push("language = ?");
+    binds.push(parsed.data.language);
   }
   if (parsed.data.zakatNisabRm !== undefined) {
     updates.push("zakat_nisab_rm = ?");

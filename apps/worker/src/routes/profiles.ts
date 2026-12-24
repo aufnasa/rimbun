@@ -341,9 +341,18 @@ profileRoutes.patch("/:id", async (c) => {
   }
   binds.push(profileId);
 
-  await c.env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE id = ?`)
-    .bind(...binds)
-    .run();
+  const statements: D1PreparedStatement[] = [
+    c.env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE id = ?`).bind(...binds),
+  ];
+  // The SELF profile name is also the account display name used by auth and the family list.
+  if (access.type === "SELF" && parsed.data.name !== undefined) {
+    statements.push(
+      c.env.DB.prepare(
+        "UPDATE users SET display_name = ?, updated_at = datetime('now') WHERE id = ?",
+      ).bind(parsed.data.name.trim(), user.id),
+    );
+  }
+  await c.env.DB.batch(statements);
 
   return c.json({ ok: true });
 });

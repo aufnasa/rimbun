@@ -1,0 +1,437 @@
+/* Keluarga (10) + Tambah / Edit Ahli Keluarga (11, 12). */
+
+/* ---------- Avatars ---------- */
+
+.family-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.family-avatar--sm {
+  width: 36px;
+  height: 36px;
+}
+
+.family-avatar--self {
+  background: var(--bg-raised);
+  color: var(--gold-text);
+}
+
+.family-avatar--mint {
+  background: var(--mint-soft);
+  color: var(--mint-text);
+}
+
+.family-avatar--gold {
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+
+/* ---------- Keluarga ---------- */
+
+.family-body {
+  padding: 24px 20px calc(128px + env(safe-area-inset-bottom, 0px));
+}
+
+.family-section + .family-section {
+  margin-top: 28px;
+}
+
+.family-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.family-count {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.family-list {
+  margin-top: 8px;
+}
+
+.family-list--shares {
+  margin-top: 6px;
+}
+
+.family-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 6px 0 0;
+  border-bottom: 1px solid var(--divider);
+  text-align: left;
+  color: var(--text-primary);
+}
+
+button.family-row {
+  background: transparent;
+}
+
+button.family-row:active {
+  opacity: 0.72;
+}
+
+.family-list--members .family-row:last-child {
+  border-bottom: 0;
+}
+
+.family-list--shares .family-row {
+  gap: 16px;
+  min-height: 56px;
+  padding-right: 22px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.family-row__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* FigCraft seats the member text 2px above the centred avatar. */
+.family-list--members .family-row__text {
+  position: relative;
+  top: -2px;
+}
+
+.family-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.family-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.family-row__right {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.family-row__balance {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.family-row__chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.family-row__status {
+  margin-right: 6px;
+}
+
+.family-access-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--mint-soft);
+  color: var(--mint-text);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.family-empty {
+  margin-top: 8px;
+  padding: 12px 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Invite (Kongsi akses baharu) */
+
+.family-invite {
+  margin: 20px 0 0;
+}
+
+.family-invite__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.family-invite__field {
+  gap: 8px;
+}
+
+.family-invite__field input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.family-invite__btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  height: 40px;
+  padding: 0 15px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--ink-on-gold);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 120ms ease,
+    opacity 140ms ease;
+}
+
+.family-invite__btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.family-invite__btn:disabled {
+  opacity: 0.55;
+}
+
+.family-note {
+  margin-top: 20px;
+}
+
+.family-confirm-error {
+  display: block;
+  margin-top: 8px;
+}
+
+/* Share picker sheet */
+
+.family-picker__error {
+  margin: 0 0 12px;
+}
+
+.family-picker-option {
+  gap: 12px;
+}
+
+.family-picker-option__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.family-picker-option__text {
+  min-width: 0;
+}
+
+.family-picker-option__chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* ---------- Tambah / Edit Ahli Keluarga ---------- */
+
+.family-form {
+  margin: 0;
+}
+
+.family-form-body {
+  padding: 20px 20px 0;
+}
+
+.family-form-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 80px;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 24px;
+  background: var(--bg-surface);
+}
+
+.family-form-card--context {
+  gap: 12px;
+}
+
+.family-form-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+
+.family-form-card > .family-avatar {
+  margin-top: 4px;
+}
+
+.family-form-card__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.family-form-card--member .family-form-card__text {
+  padding-right: 20px;
+}
+
+.family-form-card__name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.family-form-card__meta {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.family-form-card--context .family-form-card__meta {
+  margin-top: 2px;
+}
+
+.family-form-card__subrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  margin-top: 2px;
+}
+
+.family-form-card__subrow > .family-form-card__meta {
+  padding-top: 2px;
+}
+
+.family-form-card__balance {
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.family-form-card__pill {
+  flex: none;
+}
+
+.family-form-section {
+  margin-top: 20px;
+}
+
+.family-form-section__title {
+  margin-bottom: 10px;
+}
+
+.family-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.family-form-note {
+  margin-top: 22px;
+}
+
+.family-form--edit .family-form-note {
+  margin-top: 24px;
+}
+
+.family-form__error {
+  margin-top: 12px;
+}
+
+/* FigCraft's role selector is 48px tall with the two options touching. */
+.family-form .segmented {
+  padding: 3px;
+  gap: 0;
+}
+
+/* Edit keeps the role visible but locked; the design shows it at full strength. */
+.family-form .segmented button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.family-form-state {
+  padding: 48px 20px 0;
+  text-align: center;
+}
+
+.family-form-state__message {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .family-invite__btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--gold) 88%, #ffffff);
+  }
+
+  button.family-row:hover {
+    background: var(--border-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .family-invite__btn {
+    transition: none;
+  }
+}

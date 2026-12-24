@@ -1,0 +1,879 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  IconArrowLeft,
+  IconBook2,
+  IconCalendar,
+  IconCheck,
+  IconChevronDown,
+  IconChevronRight,
+  IconHeartHandshake,
+  IconHome,
+  IconInfoCircle,
+  IconLock,
+  IconPlus,
+  IconSettings,
+  IconTrendingUp,
+  IconUsers,
+  IconX,
+} from "@tabler/icons-react";
+import { useApp } from "./context";
+import { useI18n } from "./i18n";
+import { formatMoneyInput, parseMoneyInput } from "../lib/format";
+import { formatShortDate } from "./i18n";
+
+/* ---------- Brand ---------- */
+
+export function BrandMark({ className = "brand-mark" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 0L20 0C26.627 0 32 5.373 32 12L32 12L32 20C32 26.627 26.627 32 20 32L20 32L12 32C5.373 32 0 26.627 0 20L0 20L0 12C0 5.373 5.373 0 12 0L12 0Z"
+        fill="var(--gold)"
+      />
+      <g transform="translate(7.667 9.333)">
+        <path
+          d="M0 4.167C0 8.769 3.731 12.5 8.333 12.5C12.936 12.5 16.667 8.769 16.667 4.167M8.333 12.5C8.333 7.898 12.064 4.167 16.667 4.167M0 4.167C4.602 4.167 8.333 7.898 8.333 12.5M8.333 0C10.033 1.622 10.942 3.904 10.825 6.25M5.842 6.25C5.725 3.904 6.634 1.622 8.333 0"
+          fill="none"
+          stroke="var(--ink-on-gold)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  );
+}
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+/* ---------- Shell ---------- */
+
+export function TopBar() {
+  const { user, navigate } = useApp();
+  const { t } = useI18n();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  return (
+    <>
+      <header className="topbar">
+        <button
+          type="button"
+          className="topbar__brand"
+          aria-label={t("Rimbun — ke Ringkasan")}
+          onClick={() => navigate({ name: "home" })}
+        >
+          <BrandMark />
+        </button>
+        <button
+          type="button"
+          className="avatar-button"
+          aria-label={t("Menu akaun")}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          {getInitials(user.displayName)}
+        </button>
+      </header>
+
+      {menuOpen &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              className="avatar-menu-scrim"
+              aria-label={t("Tutup menu akaun")}
+              onClick={() => setMenuOpen(false)}
+            />
+            <div
+              className="avatar-menu"
+              role="menu"
+              aria-label={t("Menu akaun")}
+              ref={menuRef}
+            >
+              <div className="avatar-menu__head">
+                <span className="avatar-menu__avatar" aria-hidden="true">
+                  {getInitials(user.displayName)}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="avatar-menu__name">{user.displayName}</div>
+                  <div className="avatar-menu__email">{user.email}</div>
+                </div>
+              </div>
+              <div className="avatar-menu__divider" />
+              <button
+                type="button"
+                role="menuitem"
+                className="avatar-menu__item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate({ name: "family" });
+                }}
+              >
+                <IconUsers size={20} stroke={1.7} aria-hidden="true" />
+                <span>{t("Keluarga")}</span>
+                <IconChevronRight
+                  size={18}
+                  stroke={1.7}
+                  className="avatar-menu__chevron"
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="avatar-menu__item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate({ name: "settings" });
+                }}
+              >
+                <IconSettings size={20} stroke={1.7} aria-hidden="true" />
+                <span>{t("Tetapan")}</span>
+                <IconChevronRight
+                  size={18}
+                  stroke={1.7}
+                  className="avatar-menu__chevron"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+const NAV_ITEMS = [
+  { id: "home", label: "Ringkasan", icon: IconHome },
+  { id: "ledgers", label: "Lejar", icon: IconBook2 },
+  { id: "projection", label: "Unjuran", icon: IconTrendingUp },
+  { id: "zakat", label: "Zakat", icon: IconHeartHandshake },
+] as const;
+
+export function BottomNav() {
+  const { route, selectTab, navigate } = useApp();
+  const { t } = useI18n();
+  const activeTab =
+    route.name === "ledger"
+      ? "ledgers"
+      : route.name === "home" ||
+          route.name === "ledgers" ||
+          route.name === "projection" ||
+          route.name === "zakat"
+        ? route.name
+        : null;
+
+  return (
+    <div className="bottom-nav-wrap">
+      <nav className="bottom-nav" aria-label={t("Navigasi utama")}>
+        {NAV_ITEMS.slice(0, 2).map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="nav-tab"
+              aria-current={activeTab === item.id ? "page" : undefined}
+              onClick={() => selectTab(item.id)}
+            >
+              <span className="nav-tab__icon">
+                <Icon
+                  size={20}
+                  stroke={activeTab === item.id ? 1.9 : 1.7}
+                  aria-hidden="true"
+                />
+              </span>
+              <span>{t(item.label)}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          className="nav-record"
+          aria-label={t("Tambah rekod")}
+          onClick={() => navigate({ name: "record-new" })}
+        >
+          <span className="nav-record__button">
+            <IconPlus size={22} stroke={2} aria-hidden="true" />
+          </span>
+          <span className="nav-record__label">{t("Rekod")}</span>
+        </button>
+
+        {NAV_ITEMS.slice(2).map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="nav-tab"
+              aria-current={activeTab === item.id ? "page" : undefined}
+              onClick={() => selectTab(item.id)}
+            >
+              <span className="nav-tab__icon">
+                <Icon
+                  size={20}
+                  stroke={activeTab === item.id ? 1.9 : 1.7}
+                  aria-hidden="true"
+                />
+              </span>
+              <span>{t(item.label)}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+export function ScreenHeader({
+  title,
+  inlineAfter,
+  subtitle,
+  right,
+  onBack,
+}: {
+  title: ReactNode;
+  inlineAfter?: ReactNode;
+  subtitle?: ReactNode;
+  right?: ReactNode;
+  onBack: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="subpage-head">
+      <div className="subpage-head__row">
+        <button
+          type="button"
+          className="back-button"
+          aria-label={t("Kembali")}
+          onClick={onBack}
+        >
+          <IconArrowLeft size={20} stroke={1.8} aria-hidden="true" />
+        </button>
+        <div className="subpage-head__title-wrap">
+          <h1 className="subpage-head__title">{title}</h1>
+          {inlineAfter}
+        </div>
+        {right && <div className="subpage-head__right">{right}</div>}
+      </div>
+      {subtitle && <p className="subpage-subtitle">{subtitle}</p>}
+    </div>
+  );
+}
+
+export function PageNote({
+  line1,
+  line2,
+  icon = "info",
+  tone = "gold",
+}: {
+  line1: ReactNode;
+  line2?: ReactNode;
+  icon?: "info" | "mint" | "none";
+  tone?: "gold" | "mint";
+}) {
+  return (
+    <div className={`note ${tone === "mint" ? "note--mint" : ""}`}>
+      {icon !== "none" && (
+        <span className="note__icon">
+          <IconInfoCircle size={18} stroke={1.7} aria-hidden="true" />
+        </span>
+      )}
+      <div style={{ minWidth: 0 }}>
+        <div className="note__title">{line1}</div>
+        {line2 && <div className="note__sub">{line2}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Sheet ---------- */
+
+export function Sheet({
+  open,
+  onClose,
+  title,
+  eyebrow,
+  description,
+  children,
+  className = "",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: ReactNode;
+  eyebrow?: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const titleId = useId();
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const focusable = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        sheet.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => sheetRef.current?.focus(), 30);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+      previousFocus?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="sheet-scrim"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        ref={sheetRef}
+        tabIndex={-1}
+        className={`sheet ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+      >
+        <div className="sheet__handle" aria-hidden="true" />
+        <div className="sheet__head">
+          <div style={{ minWidth: 0 }}>
+            {eyebrow && <div style={{ marginBottom: 12 }}>{eyebrow}</div>}
+            {title && (
+              <h2 className="sheet__title" id={titleId}>
+                {title}
+              </h2>
+            )}
+          </div>
+          <button
+            type="button"
+            className="sheet__close"
+            aria-label={t("Tutup")}
+            onClick={onClose}
+          >
+            <IconX size={20} stroke={1.7} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="sheet__body">
+          {description && (
+            <p className="sheet__description" style={{ marginBottom: 18 }}>
+              {description}
+            </p>
+          )}
+          {children}
+        </div>
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
+export function ConfirmSheet({
+  open,
+  title,
+  message,
+  confirmLabel,
+  danger = false,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  message: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <p style={{ fontSize: 14, lineHeight: "20px", color: "var(--text-muted)" }}>{message}</p>
+      <div className="sheet__actions">
+        <button type="button" className="btn btn--secondary" onClick={onClose}>
+          {t("Batal")}
+        </button>
+        <button
+          type="button"
+          className={danger ? "btn btn--danger" : "btn btn--gold"}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onConfirm();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ---------- Form inputs ---------- */
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  autoComplete,
+  inputMode,
+  disabled,
+  readOnly,
+  error,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  type?: string;
+  autoComplete?: string;
+  inputMode?: "text" | "email" | "numeric" | "decimal" | "search" | "tel" | "url";
+  disabled?: boolean;
+  readOnly?: boolean;
+  error?: string;
+}) {
+  const inputId = useId();
+  return (
+    <div className="form-group">
+      <label className="field-label" htmlFor={inputId}>{label}</label>
+      <div className={`field ${error ? "is-invalid" : ""} ${disabled || readOnly ? "field--readonly" : ""}`}>
+        <input
+          id={inputId}
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
+
+export function MoneyField({
+  label,
+  value,
+  onChange,
+  placeholder = "0.00",
+  required,
+  error,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  error?: string;
+}) {
+  const inputId = useId();
+  return (
+    <div className="form-group">
+      <label className="field-label" htmlFor={inputId}>{label}</label>
+      <div className={`field ${error ? "is-invalid" : ""}`}>
+        <span className="field__prefix">RM</span>
+        <input
+          id={inputId}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          required={required}
+          placeholder={placeholder}
+          aria-invalid={error ? true : undefined}
+          value={formatMoneyInput(value)}
+          onChange={(e) => onChange(parseMoneyInput(e.target.value))}
+        />
+      </div>
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
+
+export function DateField({
+  label,
+  value,
+  onChange,
+  required,
+  error,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  required?: boolean;
+  error?: string;
+}) {
+  const { lang } = useI18n();
+  const inputId = useId();
+  return (
+    <div className="form-group">
+      <label className="field-label" htmlFor={inputId}>{label}</label>
+      <div className={`field field--date ${error ? "is-invalid" : ""}`}>
+        <span className="field__date-value">{value ? formatShortDate(value, lang) : "—"}</span>
+        <IconCalendar size={20} stroke={1.7} className="field__icon" aria-hidden="true" />
+        <input
+          id={inputId}
+          type="date"
+          className="date-native"
+          value={value}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+      {error && <div className="form-error">{error}</div>}
+    </div>
+  );
+}
+
+export type PickerOption = {
+  value: string;
+  label: string;
+  sublabel?: string;
+  meta?: string;
+  disabled?: boolean;
+};
+
+export function PickerField({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder,
+  stacked = false,
+  sheetTitle,
+  disabled,
+  error,
+}: {
+  label?: string;
+  value: string;
+  options: PickerOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  stacked?: boolean;
+  sheetTitle: string;
+  disabled?: boolean;
+  error?: string;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <>
+      <div className="form-group">
+        {label && <label className="field-label">{label}</label>}
+        <button
+          type="button"
+          className={`field picker-field ${stacked ? "picker-field--stacked" : ""} ${disabled ? "field--readonly" : ""} ${error ? "is-invalid" : ""}`}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-label={label ?? sheetTitle}
+          onClick={() => setOpen(true)}
+        >
+          <span className="picker-field__text">
+            <span className={stacked ? "field__main" : "picker-field__single"}>
+              {selected?.label ?? placeholder ?? t("Pilih")}
+            </span>
+            {stacked && (
+              <span className="field__sub">
+                {selected?.sublabel ?? (selected?.meta || "")}
+              </span>
+            )}
+          </span>
+          <IconChevronDown size={20} stroke={1.7} className="picker-field__chevron" aria-hidden="true" />
+        </button>
+        {error && <div className="form-error">{error}</div>}
+      </div>
+
+      <Sheet
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          return undefined;
+        }}
+        title={sheetTitle}
+        className="picker-sheet"
+      >
+        <ul className="picker-list" role="listbox" aria-label={sheetTitle}>
+          {options.map((option) => (
+            <li key={option.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                disabled={option.disabled}
+                className="picker-option"
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+              >
+                <span style={{ minWidth: 0 }}>
+                  <span className="picker-option__label">{option.label}</span>
+                  {(option.sublabel || option.meta) && (
+                    <span className="picker-option__sub">
+                      {[option.sublabel, option.meta].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                </span>
+                {option.value === value && (
+                  <IconCheck size={20} stroke={2} className="gold-text" aria-hidden="true" />
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  disabled,
+}: {
+  options: { value: T; label: string; disabled?: boolean }[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={ariaLabel}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          disabled={disabled || option.disabled}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="switch"
+      onClick={() => onChange(!checked)}
+    />
+  );
+}
+
+export function ActionBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="action-foot">
+      <div className="action-foot__inner">{children}</div>
+    </div>
+  );
+}
+
+export function ScreenSpinner({ label }: { label?: string }) {
+  const { t } = useI18n();
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        padding: "80px 20px",
+        color: "var(--text-muted)",
+      }}
+    >
+      <span className="spinner spinner--lg" aria-hidden="true" />
+      <span style={{ fontSize: 13 }}>{label ?? t("Memuatkan...")}</span>
+    </div>
+  );
+}
+
+export function HoldingRow({
+  code,
+  name,
+  balance,
+  growth,
+  pillLabel,
+  pillTone = "gold",
+  onClick,
+  ariaLabel,
+}: {
+  code: string;
+  name: string;
+  balance: string;
+  growth?: string;
+  pillLabel?: string;
+  pillTone?: "gold" | "mint" | "muted";
+  onClick?: () => void;
+  ariaLabel?: string;
+}) {
+  const content = (
+    <>
+      <span className="holding-row__left">
+        <span className="holding-row__top">
+          <span className="holding-row__code">{code}</span>
+          {pillLabel && (
+            <span className={`pill pill--${pillTone}`}>{pillLabel}</span>
+          )}
+        </span>
+        <span className="holding-row__name" style={{ display: "block" }}>
+          {name}
+        </span>
+      </span>
+      <span className="holding-row__right">
+        <span className="holding-row__balance" style={{ display: "block" }}>
+          {balance}
+        </span>
+        {growth && (
+          <span className="holding-row__growth" style={{ display: "block" }}>
+            {growth}
+          </span>
+        )}
+      </span>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className="holding-row"
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div className="holding-row">{content}</div>;
+}
+
+export function ProfileChips({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: string; label: string; shared?: boolean }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="profile-chips" role="group" aria-label={t("Pilih profil")}>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          className="chip"
+          aria-pressed={value === option.id}
+          onClick={() => onChange(option.id)}
+        >
+          {option.shared && <span className="chip__lock" aria-hidden="true"><IconLock size={12} stroke={1.9} /></span>}
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

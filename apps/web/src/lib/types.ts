@@ -120,11 +120,28 @@ export interface ReceiptExtractResponse {
   fileUrl: string;
 }
 
+export type Language = "ms" | "en";
+
 export interface UserSettings {
   theme: "dark" | "light";
+  language: Language;
   zakatNisabRm: number;
   zakatRatePct: number;
   zakatMethod: ZakatMethod;
+}
+
+export interface FamilyAccount {
+  id: string;
+  displayName: string;
+  email: string;
+  pending: boolean;
+  birthDate: string | null;
+  createdAt: string;
+}
+
+export interface AuthLookupResponse {
+  state: "new" | "ready" | "none";
+  displayName?: string;
 }
 
 export interface ZakatSummaryResponse {

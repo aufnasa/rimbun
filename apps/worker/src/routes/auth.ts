@@ -35,6 +35,15 @@ const acceptInviteSchema = z.object({
   password: z.string().min(8, "Kata laluan minimum 8 aksara").max(128),
 });
 
+const lookupSchema = z.object({
+  email: z.string().email("Emel tidak sah"),
+});
+
+const setupAccountSchema = z.object({
+  email: z.string().email("Emel tidak sah"),
+  password: z.string().min(8, "Kata laluan minimum 8 aksara").max(128),
+});
+
 export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.get("/status", async (c) => {
@@ -122,6 +131,105 @@ authRoutes.post("/setup", async (c) => {
   );
 });
 
+authRoutes.post("/lookup", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = lookupSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Input tidak sah." }, 400);
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const row = await c.env.DB.prepare(
+    "SELECT display_name, is_active, is_pending FROM users WHERE email = ?",
+  )
+    .bind(email)
+    .first<{ display_name: string; is_active: number; is_pending: number }>();
+
+  if (!row || row.is_active !== 1) {
+    return c.json({ state: "none" as const });
+  }
+
+  return c.json({
+    state: row.is_pending === 1 ? ("new" as const) : ("ready" as const),
+    displayName: row.display_name,
+  });
+});
+
+// First login for an ADMIN-created pending family account: the user chooses their own password.
+authRoutes.post("/setup-account", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = setupAccountSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Input tidak sah." }, 400);
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const row = await c.env.DB.prepare(
+    "SELECT id, email, display_name, role, is_active, is_pending FROM users WHERE email = ?",
+  )
+    .bind(email)
+    .first<{
+      id: string;
+      email: string;
+      display_name: string;
+      role: UserRole;
+      is_active: number;
+      is_pending: number;
+    }>();
+
+  if (!row || row.is_active !== 1) {
+    return c.json({ error: "Akaun tidak dijumpai." }, 404);
+  }
+  if (row.is_pending !== 1) {
+    return c.json(
+      { error: "Akaun ini telah pun disiapkan. Sila log masuk.", code: "ACCOUNT_ALREADY_SETUP" },
+      409,
+    );
+  }
+
+  const passwordHash = await hashPassword(parsed.data.password);
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE users
+       SET password_hash = ?, is_pending = 0, must_change_password = 0,
+           session_epoch = session_epoch + 1, updated_at = datetime('now')
+       WHERE id = ? AND is_pending = 1 AND is_active = 1`,
+    ).bind(passwordHash, row.id),
+    // Self-heal the SELF profile and settings rows if they are missing.
+    c.env.DB.prepare(
+      `INSERT INTO profiles (id, owner_user_id, name, type)
+       SELECT ?, ?, ?, 'SELF'
+       WHERE NOT EXISTS (
+         SELECT 1 FROM profiles WHERE owner_user_id = ? AND type = 'SELF'
+       )`,
+    ).bind(crypto.randomUUID(), row.id, row.display_name, row.id),
+    c.env.DB.prepare(
+      "INSERT OR IGNORE INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 'ms', 38748.00, 2.50, 'HARTA')",
+    ).bind(row.id),
+  ]);
+
+  const changed = (results[0] as { meta?: { changes?: number } } | undefined)?.meta?.changes ?? 0;
+  if (changed === 0) {
+    return c.json(
+      { error: "Akaun ini telah pun disiapkan. Sila log masuk.", code: "ACCOUNT_ALREADY_SETUP" },
+      409,
+    );
+  }
+
+  await writeAuditLog(c.env.DB, row.id, "SETUP_ACCOUNT", row.id, { email: row.email });
+  await issueSessionCookie(c, row.id);
+
+  return c.json({
+    user: {
+      id: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      role: row.role,
+      mustChangePassword: false,
+    },
+  });
+});
+
 authRoutes.post("/login", async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = loginSchema.safeParse(body);
@@ -141,7 +249,7 @@ authRoutes.post("/login", async (c) => {
   }
 
   const row = await c.env.DB.prepare(
-    "SELECT id, email, display_name, password_hash, role, must_change_password, is_active FROM users WHERE email = ?",
+    "SELECT id, email, display_name, password_hash, role, must_change_password, is_active, is_pending FROM users WHERE email = ?",
   )
     .bind(email)
     .first<{
@@ -152,11 +260,23 @@ authRoutes.post("/login", async (c) => {
       role: UserRole;
       must_change_password: number;
       is_active: number;
+      is_pending: number;
     }>();
 
   if (!row || row.is_active !== 1) {
     await recordFailedLogin(c.env.KV, ip, email);
     return c.json({ error: "Emel atau kata laluan tidak tepat." }, 401);
+  }
+
+  // Pending family accounts have no usable password until setup-account is completed.
+  if (row.is_pending === 1) {
+    return c.json(
+      {
+        error: "Akaun ini belum disiapkan. Sila tetapkan kata laluan anda terlebih dahulu.",
+        code: "PASSWORD_SETUP_REQUIRED",
+      },
+      409,
+    );
   }
 
   const ok = await verifyPassword(parsed.data.password, row.password_hash);
