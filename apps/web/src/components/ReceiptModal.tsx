@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { todayIso } from "../lib/format";
 import { compressReceiptFile } from "../lib/imageCompress";
 import type { ProfileData } from "../lib/types";
-import { Sheet } from "./ui";
+import { MoneyInput, Sheet } from "./ui";
 
 interface ReceiptModalProps {
   open: boolean;
@@ -254,15 +254,11 @@ export function ReceiptModal({ open, profiles, onClose, onSaved }: ReceiptModalP
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Jumlah (RM)
             </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0.01"
+            <MoneyInput
               required
               placeholder="500.00"
               value={amountRm}
-              onChange={(e) => setAmountRm(e.target.value)}
+              onChange={setAmountRm}
               className="field text-sm tabular-nums"
             />
           </label>

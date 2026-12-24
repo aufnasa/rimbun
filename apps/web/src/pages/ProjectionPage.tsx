@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { IconChevronDown, IconChevronUp, IconDownload } from "@tabler/icons-react";
 import { calculateProjection, projectionRowsToCsv, type ZakatClass } from "@rimbun/finance-core";
 import { StackedAreaChart } from "../components/StackedAreaChart";
-import { Switch } from "../components/ui";
+import { MoneyInput, Switch } from "../components/ui";
 import { downloadCsv, formatRm } from "../lib/format";
 import type { ProfileData } from "../lib/types";
 
@@ -167,12 +167,9 @@ export function ProjectionPage({
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Baki Mula (RM)
             </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
+            <MoneyInput
               value={initialBalance}
-              onChange={(e) => setInitialBalance(e.target.value)}
+              onChange={setInitialBalance}
               className="field text-sm tabular-nums"
             />
           </label>
@@ -180,12 +177,9 @@ export function ProjectionPage({
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Caruman Bulanan (RM)
             </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
+            <MoneyInput
               value={monthlyContrib}
-              onChange={(e) => setMonthlyContrib(e.target.value)}
+              onChange={setMonthlyContrib}
               className="field text-sm tabular-nums"
             />
           </label>

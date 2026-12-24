@@ -221,6 +221,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: var(--semantic-negative);
 }
 
+.btn-danger-solid {
+  background-color: var(--semantic-negative);
+  color: #ffffff;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

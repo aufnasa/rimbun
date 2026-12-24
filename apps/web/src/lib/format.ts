@@ -17,6 +17,24 @@ export function formatCompactRm(value: number): string {
   return `RM${value.toFixed(0)}`;
 }
 
+export function formatMoneyInput(value: string): string {
+  if (!value) return "";
+  const dot = value.indexOf(".");
+  const intPart = dot === -1 ? value : value.slice(0, dot);
+  const decPart = dot === -1 ? null : value.slice(dot + 1);
+  const digits = intPart.replace(/\D/g, "");
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decPart === null ? grouped : `${grouped}.${decPart}`;
+}
+
+export function parseMoneyInput(value: string): string {
+  const cleaned = value.replace(/,/g, "").replace(/[^\d.]/g, "");
+  const dot = cleaned.indexOf(".");
+  const single =
+    dot === -1 ? cleaned : cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, "");
+  return single.startsWith(".") ? `0${single}` : single;
+}
+
 export function todayIso(): string {
   const now = new Date();
   const offset = now.getTime() + 8 * 60 * 60 * 1000;

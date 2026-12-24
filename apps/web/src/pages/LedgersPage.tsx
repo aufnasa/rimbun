@@ -14,7 +14,7 @@ import { FUND_CATALOG, type FundCode, type FutureProjectionMode, type TxnType, t
 import { api } from "../lib/api";
 import { formatRm, isPositiveTxn, todayIso, txnTypeLabel } from "../lib/format";
 import type { LedgerDetailResponse, ProfileData } from "../lib/types";
-import { Sheet } from "../components/ui";
+import { ConfirmDialog, MoneyInput, Sheet } from "../components/ui";
 
 interface LedgersPageProps {
   profiles: ProfileData[];
@@ -33,6 +33,7 @@ export function LedgersPage({
 }: LedgersPageProps) {
   const allProfiles = [...profiles, ...sharedProfiles];
   const [activeProfileId, setActiveProfileId] = useState<string>(allProfiles[0]?.id ?? "");
+  const [certToDelete, setCertToDelete] = useState<{ id: string; label: string } | null>(null);
 
   useEffect(() => {
     if (!activeProfileId && allProfiles[0]) {
@@ -200,11 +201,7 @@ export function LedgersPage({
                       >
                         <button
                           type="button"
-                          onClick={async () => {
-                            if (!confirm(`Padam sijil "${cert.label}"?`)) return;
-                            await api.deleteCertificate(cert.id);
-                            onRefresh();
-                          }}
+                          onClick={() => setCertToDelete({ id: cert.id, label: cert.label })}
                           className="icon-btn icon-btn-danger"
                           aria-label={`Padam sijil ${cert.label}`}
                         >
@@ -219,6 +216,20 @@ export function LedgersPage({
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={certToDelete !== null}
+        title="Padam Sijil"
+        message={certToDelete ? `Padam sijil "${certToDelete.label}"? Tindakan ini kekal.` : ""}
+        onClose={() => setCertToDelete(null)}
+        onConfirm={async () => {
+          if (!certToDelete) return;
+          const target = certToDelete;
+          setCertToDelete(null);
+          await api.deleteCertificate(target.id);
+          onRefresh();
+        }}
+      />
     </main>
   );
 }
@@ -310,14 +321,10 @@ function AddLedgerForm({
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Sasaran caruman bulanan (RM)
             </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="10"
+            <MoneyInput
               placeholder="0"
               value={monthlyTargetRm}
-              onChange={(e) => setMonthlyTargetRm(e.target.value)}
+              onChange={setMonthlyTargetRm}
               className="field tabular-nums"
             />
           </label>
@@ -416,15 +423,11 @@ function AddCertificateForm({ profileId, onCreated }: { profileId: string; onCre
               <option value="B">Kelas B</option>
             </select>
           </div>
-          <input
-            type="number"
-            inputMode="decimal"
+          <MoneyInput
             required
-            min="1000"
-            step="1000"
             placeholder="Nilai Sijil (RM)"
             value={valueRm}
-            onChange={(e) => setValueRm(e.target.value)}
+            onChange={setValueRm}
             className="field tabular-nums"
           />
           <input
@@ -468,6 +471,7 @@ function LedgerDetailView({
   const [futureMode, setFutureMode] = useState<FutureProjectionMode>("CONSERVATIVE");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState("");
+  const [txnToDelete, setTxnToDelete] = useState<{ id: string; label: string } | null>(null);
 
   // Quick txn form
   const [txnType, setTxnType] = useState<TxnType>("DEPOSIT");
@@ -661,17 +665,12 @@ function LedgerDetailView({
             <option value="OPENING_BALANCE">Baki Awal</option>
             <option value="DIVIDEND_REINVEST">Dividen</option>
           </select>
-          <input
-            type="number"
-            inputMode="decimal"
+          <MoneyInput
             required
-            step="0.01"
-            min="0.01"
             placeholder="RM"
             value={amountRm}
-            onChange={(e) => setAmountRm(e.target.value)}
-            className="field tabular-nums"
-            aria-label="Jumlah RM"
+            onChange={setAmountRm}
+            ariaLabel="Jumlah RM"
           />
           <input
             type="date"
@@ -810,11 +809,12 @@ function LedgerDetailView({
                     {isOwner && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          await api.deleteTransaction(ledgerId, t.id);
-                          await load();
-                          onUpdated();
-                        }}
+                        onClick={() =>
+                          setTxnToDelete({
+                            id: t.id,
+                            label: `${txnTypeLabel(t.txnType)} ${t.txnDate} (${formatRm(t.amountRm)})`,
+                          })
+                        }
                         className="icon-btn icon-btn-danger h-10 w-10"
                         aria-label={`Padam transaksi ${txnTypeLabel(t.txnType)} ${t.txnDate}`}
                       >
@@ -828,6 +828,21 @@ function LedgerDetailView({
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={txnToDelete !== null}
+        title="Padam Transaksi"
+        message={txnToDelete ? `Padam transaksi ${txnToDelete.label}? Tindakan ini kekal.` : ""}
+        onClose={() => setTxnToDelete(null)}
+        onConfirm={async () => {
+          if (!txnToDelete) return;
+          const target = txnToDelete;
+          setTxnToDelete(null);
+          await api.deleteTransaction(ledgerId, target.id);
+          await load();
+          onUpdated();
+        }}
+      />
     </main>
   );
 }
@@ -913,13 +928,9 @@ function LedgerSettingsSheet({
           <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
             Sasaran caruman bulanan (RM) untuk mod Konsisten
           </span>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="10"
-            min="0"
+          <MoneyInput
             value={target}
-            onChange={(e) => setTarget(e.target.value)}
+            onChange={setTarget}
             className="field tabular-nums"
           />
         </label>

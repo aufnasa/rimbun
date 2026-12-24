@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { IconX } from "@tabler/icons-react";
+import { formatMoneyInput, parseMoneyInput } from "../lib/format";
 
 interface SheetProps {
   open: boolean;
@@ -48,6 +49,72 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
         <div className="px-5">{children}</div>
       </div>
     </div>
+  );
+}
+
+export function MoneyInput({
+  value,
+  onChange,
+  className = "field tabular-nums",
+  placeholder,
+  required,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  className?: string;
+  placeholder?: string;
+  required?: boolean;
+  ariaLabel?: string;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      required={required}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      value={formatMoneyInput(value)}
+      onChange={(e) => onChange(parseMoneyInput(e.target.value))}
+      className={className}
+    />
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = "Padam",
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={open} title={title} onClose={onClose}>
+      <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+        {message}
+      </p>
+      <div className="mt-4 flex gap-2 pb-3">
+        <button type="button" onClick={onClose} className="btn btn-secondary flex-1">
+          Batal
+        </button>
+        <button
+          type="button"
+          onClick={() => void onConfirm()}
+          className="btn btn-danger-solid flex-1"
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

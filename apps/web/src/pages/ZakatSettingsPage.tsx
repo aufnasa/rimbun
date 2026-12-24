@@ -19,7 +19,7 @@ import type {
   SystemVersionResponse,
   ZakatSummaryResponse,
 } from "../lib/types";
-import { Switch } from "../components/ui";
+import { ConfirmDialog, MoneyInput, Switch } from "../components/ui";
 
 interface ZakatSettingsPageProps {
   user: AuthUser;
@@ -145,12 +145,9 @@ function ZakatSection() {
       <form onSubmit={handleSave} className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs" style={{ color: "var(--text-secondary)" }}>Nisab Negeri (RM)</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
+          <MoneyInput
             value={nisab}
-            onChange={(e) => setNisab(e.target.value)}
+            onChange={setNisab}
             className="field text-sm tabular-nums"
           />
         </label>
@@ -245,6 +242,9 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
   const [transferEmails, setTransferEmails] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [shareToRevoke, setShareToRevoke] = useState<
+    { profileId: string; userId: string; label: string } | null
+  >(null);
 
   const childProfiles = profiles.filter((p) => p.type === "CHILD");
 
@@ -345,10 +345,13 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
                 </span>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await api.revokeShare(cp.id, s.userId);
-                    onRefresh();
-                  }}
+                  onClick={() =>
+                    setShareToRevoke({
+                      profileId: cp.id,
+                      userId: s.userId,
+                      label: `${s.displayName} (${s.email})`,
+                    })
+                  }
                   className="icon-btn icon-btn-danger h-10 w-10"
                   aria-label={`Batal akses ${s.displayName}`}
                 >
@@ -399,6 +402,25 @@ function FamilySection({ profiles, onRefresh }: { profiles: ProfileData[]; onRef
           </div>
         </section>
       ))}
+
+      <ConfirmDialog
+        open={shareToRevoke !== null}
+        title="Batal Perkongsian"
+        message={
+          shareToRevoke
+            ? `Batal akses lihat sahaja untuk ${shareToRevoke.label}?`
+            : ""
+        }
+        confirmLabel="Batal Perkongsian"
+        onClose={() => setShareToRevoke(null)}
+        onConfirm={async () => {
+          if (!shareToRevoke) return;
+          const target = shareToRevoke;
+          setShareToRevoke(null);
+          await api.revokeShare(target.profileId, target.userId);
+          onRefresh();
+        }}
+      />
     </div>
   );
 }
