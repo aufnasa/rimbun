@@ -218,62 +218,117 @@ export function ProjectionPage({
         </div>
       </section>
 
-      {/* Collapsible table */}
+      {/* Collapsible yearly table */}
       <section className="card overflow-hidden">
         <button
           type="button"
           aria-expanded={showTable}
+          aria-controls="projection-yearly"
           onClick={() => setShowTable((s) => !s)}
-          className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-xs font-semibold"
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold"
         >
-          <span>Jadual Tahun-demi-Tahun ({result.rows.length} baris)</span>
-          <span className="inline-flex items-center gap-1" style={{ color: "var(--accent-text)" }}>
+          <span className="min-w-0">Jadual Tahun-demi-Tahun</span>
+          <span
+            className="inline-flex shrink-0 items-center gap-1 text-xs"
+            style={{ color: "var(--accent-text)" }}
+          >
             {showTable ? "Tutup" : "Papar"}
             {showTable ? (
-              <IconChevronUp size={16} stroke={2} aria-hidden="true" />
+              <IconChevronUp size={18} stroke={2} aria-hidden="true" />
             ) : (
-              <IconChevronDown size={16} stroke={2} aria-hidden="true" />
+              <IconChevronDown size={18} stroke={2} aria-hidden="true" />
             )}
           </span>
         </button>
         {showTable && (
-          <>
-            <p
-              className="border-t px-4 py-2 text-[11px] sm:hidden"
-              style={{ borderColor: "var(--border-hairline)", color: "var(--text-secondary)" }}
-            >
-              Leret jadual ke kiri untuk lihat semua kolum.
-            </p>
-            <div
-              className="max-h-96 overflow-auto overscroll-contain sm:border-t"
-              style={{ borderColor: "var(--border-hairline)" }}
-            >
-            <table className="w-full min-w-[560px] text-left text-xs tabular-nums">
-              <thead className="sticky top-0 z-10" style={{ backgroundColor: "var(--bg-elevated)", color: "var(--text-secondary)" }}>
-                <tr>
-                  <th className="px-3 py-2 font-medium">Tahun</th>
-                  <th className="px-3 py-2 text-right font-medium">Modal Terkumpul</th>
-                  <th className="px-3 py-2 text-right font-medium">Dividen Tahun</th>
-                  <th className="px-3 py-2 text-right font-medium">Dividen Terkumpul</th>
-                  <th className="px-3 py-2 text-right font-medium">Baki Akhir</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.rows.map((r) => (
-                  <tr key={r.year} className="border-t" style={{ borderColor: "var(--border-hairline)" }}>
-                    <td className="px-3 py-2">T{r.year}</td>
-                    <td className="px-3 py-2 text-right">{formatRm(r.cumulativeContributionRm, 0)}</td>
-                    <td className="px-3 py-2 text-right" style={{ color: "var(--semantic-positive)" }}>
-                      {formatRm(r.yearDividendRm, 0)}
-                    </td>
-                    <td className="px-3 py-2 text-right">{formatRm(r.cumulativeDividendRm, 0)}</td>
-                    <td className="px-3 py-2 text-right font-semibold">{formatRm(r.endingBalanceRm, 0)}</td>
+          <div
+            id="projection-yearly"
+            className="border-t"
+            style={{ borderColor: "var(--border-hairline)" }}
+          >
+            {/* Phone: stacked rows, no horizontal scroll. */}
+            <ul className="divide-y sm:hidden">
+              {result.rows.map((r) => (
+                <li
+                  key={r.year}
+                  className="px-4 py-3"
+                  style={{ borderColor: "var(--border-hairline)" }}
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-xs font-semibold">Tahun {r.year}</span>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatRm(r.endingBalanceRm, 0)}
+                    </span>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-3 gap-2">
+                    <div className="min-w-0">
+                      <dt className="text-[10px] leading-tight" style={{ color: "var(--text-secondary)" }}>
+                        Modal
+                      </dt>
+                      <dd className="mt-0.5 text-[11px] leading-tight tabular-nums">
+                        {formatRm(r.cumulativeContributionRm, 0)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[10px] leading-tight" style={{ color: "var(--text-secondary)" }}>
+                        Dividen Tahun
+                      </dt>
+                      <dd
+                        className="mt-0.5 text-[11px] leading-tight tabular-nums"
+                        style={{ color: "var(--semantic-positive)" }}
+                      >
+                        {formatRm(r.yearDividendRm, 0)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[10px] leading-tight" style={{ color: "var(--text-secondary)" }}>
+                        Dividen Terkumpul
+                      </dt>
+                      <dd className="mt-0.5 text-[11px] leading-tight tabular-nums">
+                        {formatRm(r.cumulativeDividendRm, 0)}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+
+            {/* Tablet and desktop: full table with sticky header. */}
+            <div className="hidden sm:block sm:max-h-[28rem] sm:overflow-auto sm:overscroll-contain">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead
+                  className="sticky top-0 z-10"
+                  style={{ backgroundColor: "var(--bg-elevated)", color: "var(--text-secondary)" }}
+                >
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Tahun</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Modal Terkumpul</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Dividen Tahun</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Dividen Terkumpul</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Baki Akhir</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {result.rows.map((r) => (
+                    <tr key={r.year} className="border-t" style={{ borderColor: "var(--border-hairline)" }}>
+                      <td className="px-4 py-2.5">Tahun {r.year}</td>
+                      <td className="px-4 py-2.5 text-right">{formatRm(r.cumulativeContributionRm, 0)}</td>
+                      <td
+                        className="px-4 py-2.5 text-right"
+                        style={{ color: "var(--semantic-positive)" }}
+                      >
+                        {formatRm(r.yearDividendRm, 0)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">{formatRm(r.cumulativeDividendRm, 0)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold">
+                        {formatRm(r.endingBalanceRm, 0)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </>
+          </div>
         )}
       </section>
     </main>
