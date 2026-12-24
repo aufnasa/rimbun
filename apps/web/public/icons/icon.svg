@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Rimbun">
+  <defs>
+    <linearGradient id="rimbun-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE36E"/>
+      <stop offset="0.48" stop-color="#FCD535"/>
+      <stop offset="1" stop-color="#EFB917"/>
+    </linearGradient>
+    <radialGradient id="rimbun-glow" cx="0.28" cy="0.18" r="0.85">
+      <stop offset="0" stop-color="#FFF7C7" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#FFE88F" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#F3C323" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#rimbun-gold)"/><rect width="512" height="512" fill="url(#rimbun-glow)"/>
+  <g transform="translate(256 256) scale(16.5) translate(-12 -11.5)" fill="none" stroke="#181A20" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a10 10 0 1 0 20 0"/><path d="M12 19a10 10 0 0 1 10 -10"/><path d="M2 9a10 10 0 0 1 10 10"/><path d="M12 4a9.7 9.7 0 0 1 2.99 7.5"/><path d="M9.01 11.5a9.7 9.7 0 0 1 2.99 -7.5"/></g>
+</svg>

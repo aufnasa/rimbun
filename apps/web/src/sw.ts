@@ -2,11 +2,15 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-const CACHE_NAME = "rimbun-shell-v2";
+const CACHE_NAME = "rimbun-shell-v3";
 const SHELL_URLS = [
   "/",
   "/manifest.webmanifest",
   "/favicon.ico",
+  "/icons/favicon.svg",
+  "/icons/favicon-16x16.png",
+  "/icons/favicon-32x32.png",
+  "/icons/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-192.png",

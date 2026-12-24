@@ -36,7 +36,15 @@ Reka bentuk berteraskan *dark-first fintech* dengan permukaan rata (*flat surfac
 - `display`: `"standalone"`
 - `background_color`: `"#0B0E11"`
 - `theme_color`: `"#1E2329"` (sepadan dengan latar header)
-- Ikon: `192x192`, `512x512`, dan `maskable`.
+- Ikon PWA: `192x192` dan `512x512` (`purpose: any`), serta `maskable` 192/512.
+- Ikon pelayar: `favicon.ico` (16/32/48/64), `favicon.svg`, favicon PNG 16/32, dan `apple-touch-icon.png` (180).
+
+### Logo & Set Ikon
+
+- **Mark:** tunas tiga daun (Tabler Icons `plant-2`, MIT) di atas tile emas bergradien dengan sorotan lembut; mark dan warna gelap yang sama digunakan pada header aplikasi.
+- **Set:** `icon.svg` (full-bleed) dan `favicon.svg` (tile bertepi bulat untuk tab pelayar); favicon/ICO dan PNG 16/32 menggunakan latar lutsinar di luar tile, manakala `apple-touch-icon` dan ikon PWA menggunakan latar penuh. Varian `maskable` mengecilkan mark supaya kekal dalam zon selamat.
+- **Penjanaan:** kesemua fail dijana daripada satu sumber SVG melalui `scripts/generate-icons.mjs` — jalankan `pnpm icons`. Jangan edit PNG/ICO secara manual; ubah skrip dan jana semula.
+- **Kemas kini cache:** apabila set ikon berubah, naikkan `CACHE_NAME` dalam `apps/web/src/sw.ts` (kini `rimbun-shell-v3`) supaya ikon lama dalam cache shell dibuang selepas pengguna menerima kemas kini PWA.
 
 ### Kitar Hayat Service Worker (`apps/web/src/sw.ts`)
 

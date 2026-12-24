@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @rimbun/web dev",
     "dev:worker": "wrangler dev",
     "build": "pnpm --filter @rimbun/finance-core build && pnpm --filter @rimbun/web build",
+    "icons": "node scripts/generate-icons.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
@@ -19,6 +20,7 @@
     "deploy:ci": "node scripts/deploy.mjs --ci"
   },
   "devDependencies": {
+    "sharp": "^0.35.5",
     "typescript": "^5.8.3",
     "wrangler": "^4.16.0"
   }

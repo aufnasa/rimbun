@@ -26,6 +26,7 @@
 - **Profil & perkongsian** — profil sendiri, sub-profil anak, kongsi `VIEW_ONLY` melalui emel, batal kongsi dan serah sub-profil menjadi akaun utama; API menguatkuasakan akses baca sahaja.
 - **Kawalan akses & audit** — akaun ADMIN pertama dicipta melalui halaman persediaan awal; selepas itu pengguna baharu dicipta oleh ADMIN melalui kata laluan sementara atau pautan jemputan 24 jam; tindakan penting direkodkan dalam log audit.
 - **PWA & tema** — manifest dan service worker dengan cache shell serta sepanduk kemas kini (tiada *silent reload*), tema gelap/cerah dan nombor tabular.
+- **Ikon & favicon** — `favicon.ico`/SVG/PNG, `apple-touch-icon` dan ikon PWA 192/512/maskable dijana daripada satu mark tunas emas yang selaras dengan header; semuanya dijana semula dengan `pnpm icons`.
 
 ## Enjin Kewangan
 
@@ -243,7 +244,7 @@ rimbun/
 │   │   ├── migrations/          # 0001_init, 0002_invites, 0003_session_epoch
 │   │   └── src/                 # index.ts, types.ts, lib/, routes/
 │   └── web/                     # React 19 + Vite 6 + Tailwind 4 PWA
-│       ├── public/              # manifest.webmanifest, ikon PWA
+│       ├── public/              # manifest.webmanifest, favicon & ikon PWA
 │       └── src/                 # App.tsx, pages/, components/, lib/, theme/, sw.ts
 ├── packages/
 │   └── finance-core/            # Enjin tulen TypeScript (dikongsi API & SPA)
@@ -263,6 +264,7 @@ rimbun/
 | `pnpm dev:worker` | Jalankan Worker tempatan di `http://localhost:8787` (SPA terbina + API). |
 | `pnpm dev:web` | Jalankan Vite dev server di `http://localhost:5173` dengan proxy `/api` ke 8787. |
 | `pnpm build` | Bina `finance-core` dan SPA ke `apps/web/dist`. |
+| `pnpm icons` | Jana favicon, ikon PWA dan SVG logo ke `apps/web/public/`. |
 | `pnpm typecheck` | Semak TypeScript bagi semua workspace. |
 | `pnpm test` | Jalankan semua ujian Vitest. |
 | `pnpm db:migrate:local` | Apply migrasi D1 pada state tempatan. |

@@ -1,125 +1,142 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { deflateSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
-// CRC32 table for PNG chunks
-const crcTable = new Uint32Array(256);
-for (let i = 0; i < 256; i++) {
-  let c = i;
-  for (let k = 0; k < 8; k++) {
-    c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+// Rimbun app icon system.
+//
+// The sprout mark is the Tabler Icons "plant-2" glyph (MIT), matching the in-app
+// header mark so the favicon, PWA icons and header share one identity. It sits
+// on a gold gradient tile with a soft top-left light.
+//
+// Outputs:
+//   apps/web/public/favicon.ico                 (16, 32, 48, 64)
+//   apps/web/public/icons/favicon.svg           (rounded tile, vector)
+//   apps/web/public/icons/favicon-16x16.png
+//   apps/web/public/icons/favicon-32x32.png
+//   apps/web/public/icons/apple-touch-icon.png  (180, full-bleed for iOS)
+//   apps/web/public/icons/icon.svg              (full-bleed vector)
+//   apps/web/public/icons/icon-192.png
+//   apps/web/public/icons/icon-512.png
+//   apps/web/public/icons/icon-maskable-192.png
+//   apps/web/public/icons/icon-maskable-512.png
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PUBLIC_DIR = path.join(ROOT, "apps", "web", "public");
+const ICON_DIR = path.join(PUBLIC_DIR, "icons");
+
+const INK = "#181A20";
+const STROKE_WIDTH = 2.6;
+
+// Tabler Icons "plant-2" (24x24 outline). The visible mark is 20 units wide and
+// 15 units high; the transform below centers it inside the 512px tile.
+const MARK_PATHS = [
+  "M2 9a10 10 0 1 0 20 0",
+  "M12 19a10 10 0 0 1 10 -10",
+  "M2 9a10 10 0 0 1 10 10",
+  "M12 4a9.7 9.7 0 0 1 2.99 7.5",
+  "M9.01 11.5a9.7 9.7 0 0 1 2.99 -7.5",
+];
+
+const VARIANT = {
+  favicon: { rounded: true, markScale: 16.5 },
+  icon: { rounded: false, markScale: 16.5 },
+  maskable: { rounded: false, markScale: 15.5 },
+};
+
+function markSvg(scale) {
+  return `<g transform="translate(256 256) scale(${scale}) translate(-12 -11.5)" fill="none" stroke="${INK}" stroke-width="${STROKE_WIDTH}" stroke-linecap="round" stroke-linejoin="round">${MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
+}
+
+function iconSvg({ rounded, markScale }) {
+  const tile = rounded
+    ? `<rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rimbun-gold)"/><rect x="16" y="16" width="480" height="480" rx="112" fill="url(#rimbun-glow)"/><rect x="17.5" y="17.5" width="477" height="477" rx="110.5" fill="none" stroke="#B88900" stroke-opacity="0.22" stroke-width="3"/>`
+    : `<rect width="512" height="512" fill="url(#rimbun-gold)"/><rect width="512" height="512" fill="url(#rimbun-glow)"/>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Rimbun">
+  <defs>
+    <linearGradient id="rimbun-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE36E"/>
+      <stop offset="0.48" stop-color="#FCD535"/>
+      <stop offset="1" stop-color="#EFB917"/>
+    </linearGradient>
+    <radialGradient id="rimbun-glow" cx="0.28" cy="0.18" r="0.85">
+      <stop offset="0" stop-color="#FFF7C7" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#FFE88F" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#F3C323" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  ${tile}
+  ${markSvg(markScale)}
+</svg>
+`;
+}
+
+async function renderPng(svg, size) {
+  return sharp(Buffer.from(svg), { density: 300 })
+    .resize(size, size, { kernel: "lanczos3" })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+// ICO container with PNG-compressed 32-bit frames. Modern browsers and Windows
+// Vista+ accept PNG frames; this mirrors what the previous favicon.ico used.
+function createIco(frames) {
+  const count = frames.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // icon type
+  header.writeUInt16LE(count, 4);
+
+  const entries = [];
+  let offset = 6 + count * 16;
+  for (const { size, data } of frames) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(size >= 256 ? 0 : size, 0);
+    entry.writeUInt8(size >= 256 ? 0 : size, 1);
+    entry.writeUInt8(0, 2); // colour count
+    entry.writeUInt8(0, 3); // reserved
+    entry.writeUInt16LE(1, 4); // colour planes
+    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry.writeUInt32LE(data.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    entries.push(entry);
+    offset += data.length;
   }
-  crcTable[i] = c >>> 0;
+
+  return Buffer.concat([header, ...entries, ...frames.map((frame) => frame.data)]);
 }
 
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) {
-    c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
+mkdirSync(ICON_DIR, { recursive: true });
 
-function makeChunk(type, data) {
-  const typeBuf = Buffer.from(type, "ascii");
-  const lenBuf = Buffer.alloc(4);
-  lenBuf.writeUInt32BE(data.length, 0);
-  const crcInput = Buffer.concat([typeBuf, data]);
-  const crcBuf = Buffer.alloc(4);
-  crcBuf.writeUInt32BE(crc32(crcInput), 0);
-  return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
-}
+const faviconSvg = iconSvg(VARIANT.favicon);
+const iconSvgSource = iconSvg(VARIANT.icon);
+const maskableSvg = iconSvg(VARIANT.maskable);
 
-function renderIcon(size, maskable) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  const cx = size / 2;
-  const cy = size / 2;
-  const safeScale = maskable ? 0.62 : 0.78;
-  const radius = (size / 2) * (maskable ? 1.0 : 0.96);
+// Vector sources for browsers and future redesigns.
+writeFileSync(path.join(ICON_DIR, "favicon.svg"), faviconSvg);
+writeFileSync(path.join(ICON_DIR, "icon.svg"), iconSvgSource);
 
-  // Colors (Binance dark canvas + gold accent + green growth leaf)
-  const bg = [11, 14, 17, 255];      // #0B0E11
-  const card = [30, 35, 41, 255];    // #1E2329
-  const gold = [252, 213, 53, 255];  // #FCD535
-  const green = [14, 203, 129, 255]; // #0ECB81
+// Rounded favicons: transparent corners for browser tabs and bookmarks.
+writeFileSync(path.join(ICON_DIR, "favicon-16x16.png"), await renderPng(faviconSvg, 16));
+writeFileSync(path.join(ICON_DIR, "favicon-32x32.png"), await renderPng(faviconSvg, 32));
+writeFileSync(
+  path.join(PUBLIC_DIR, "favicon.ico"),
+  createIco(
+    await Promise.all(
+      [16, 32, 48, 64].map(async (size) => ({ size, data: await renderPng(faviconSvg, size) })),
+    ),
+  ),
+);
 
-  for (let y = 0; y < size; y++) {
-    const rowStart = y * (size * 4 + 1);
-    raw[rowStart] = 0; // filter type None
-    for (let x = 0; x < size; x++) {
-      const px = rowStart + 1 + x * 4;
-      const nx = (x - cx) / (size * safeScale * 0.5);
-      const ny = (y - cy) / (size * safeScale * 0.5);
+// Apple adds its own rounded mask, so the touch icon must be full-bleed.
+writeFileSync(path.join(ICON_DIR, "apple-touch-icon.png"), await renderPng(iconSvgSource, 180));
 
-      let color = bg;
+// PWA "any" icons are full-bleed and centred; maskable icons carry extra safe
+// area so launchers can crop them to circles/squircles without losing the mark.
+writeFileSync(path.join(ICON_DIR, "icon-192.png"), await renderPng(iconSvgSource, 192));
+writeFileSync(path.join(ICON_DIR, "icon-512.png"), await renderPng(iconSvgSource, 512));
+writeFileSync(path.join(ICON_DIR, "icon-maskable-192.png"), await renderPng(maskableSvg, 192));
+writeFileSync(path.join(ICON_DIR, "icon-maskable-512.png"), await renderPng(maskableSvg, 512));
 
-      // Rounded square surface
-      const dx = Math.abs(x - cx);
-      const dy = Math.abs(y - cy);
-      const corner = size * 0.22;
-      const insideCard =
-        maskable ||
-        (dx <= radius - corner || dy <= radius - corner
-          ? dx <= radius && dy <= radius
-          : (dx - (radius - corner)) ** 2 + (dy - (radius - corner)) ** 2 <= corner ** 2);
-
-      if (insideCard && !maskable) {
-        color = card;
-      }
-
-      // Stylized Rimbun tree / growth bars mark
-      // Gold canopy diamond/circle at top
-      const canopyDist = (nx * 1.15) ** 2 + ((ny + 0.22) * 1.1) ** 2;
-      // Two green lower leaf arcs / growth bars
-      const leftBar = nx >= -0.62 && nx <= -0.26 && ny >= 0.15 && ny <= 0.65;
-      const midBar = nx >= -0.18 && nx <= 0.18 && ny >= -0.05 && ny <= 0.65;
-      const rightBar = nx >= 0.26 && nx <= 0.62 && ny >= -0.35 && ny <= 0.65;
-
-      // Gold ascending arrow stem / trunk
-      if (rightBar || midBar) {
-        color = green;
-      }
-      if (leftBar) {
-        color = green;
-      }
-      if (canopyDist <= 0.18 && ny <= 0.18) {
-        color = gold;
-      }
-      // Accent ring on top-right bar peak
-      if (nx >= 0.26 && nx <= 0.62 && ny >= -0.35 && ny <= -0.15) {
-        color = gold;
-      }
-
-      raw[px] = color[0];
-      raw[px + 1] = color[1];
-      raw[px + 2] = color[2];
-      raw[px + 3] = color[3];
-    }
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  return Buffer.concat([
-    signature,
-    makeChunk("IHDR", ihdr),
-    makeChunk("IDAT", deflateSync(raw)),
-    makeChunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
-const outDir = path.resolve("apps/web/public/icons");
-mkdirSync(outDir, { recursive: true });
-
-writeFileSync(path.join(outDir, "icon-192.png"), renderIcon(192, false));
-writeFileSync(path.join(outDir, "icon-512.png"), renderIcon(512, false));
-writeFileSync(path.join(outDir, "icon-maskable-512.png"), renderIcon(512, true));
-
-console.log("Generated PWA icons in apps/web/public/icons/");
+console.log("Generated favicon.ico, favicon.svg, icon.svg and PWA icons in apps/web/public/.");
