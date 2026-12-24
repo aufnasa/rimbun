@@ -8,6 +8,7 @@ import type {
 } from "../lib/types";
 import { AppProvider, type AppContextValue, type Route, type Tab, type Theme } from "./context";
 import { SwUpdateBanner } from "./SwUpdate";
+import { DeviceChrome } from "./DeviceChrome";
 import { BottomNav, TopBar } from "./components";
 import { I18nProvider, makeTranslator, type Lang } from "./i18n";
 import {
@@ -174,6 +175,7 @@ export function App() {
         theme={theme}
         language={language}
         toggleTheme={toggleTheme}
+        applyTheme={applyTheme}
         applyLanguage={applyLanguage}
         logout={handleLogout}
       />
@@ -183,9 +185,46 @@ export function App() {
   return (
     <I18nProvider lang={language}>
       {content}
+      <DeviceChrome />
       <SwUpdateBanner />
     </I18nProvider>
   );
+}
+
+const ROUTE_NAMES = new Set([
+  "home",
+  "ledgers",
+  "projection",
+  "zakat",
+  "ledger",
+  "record-new",
+  "record-edit",
+  "ledger-new",
+  "ledger-edit",
+  "family",
+  "family-form",
+  "settings",
+  "zakat-settings",
+]);
+
+/** Restore the in-app route after a reload using the History API state. */
+function initialRouteStack(userId: string): Route[] {
+  const saved = window.history.state?.rimbunStack;
+  if (
+    window.history.state?.rimbunUser === userId &&
+    Array.isArray(saved) &&
+    saved.length > 0 &&
+    saved.every(
+      (item: unknown) =>
+        item !== null &&
+        typeof item === "object" &&
+        typeof (item as { name?: unknown }).name === "string" &&
+        ROUTE_NAMES.has((item as { name: string }).name),
+    )
+  ) {
+    return saved as Route[];
+  }
+  return [{ name: "home" }];
 }
 
 function Workspace({
@@ -193,6 +232,7 @@ function Workspace({
   theme,
   language,
   toggleTheme,
+  applyTheme,
   applyLanguage,
   logout,
 }: {
@@ -200,6 +240,7 @@ function Workspace({
   theme: Theme;
   language: Lang;
   toggleTheme: () => void;
+  applyTheme: (theme: Theme) => void;
   applyLanguage: (language: Lang) => void;
   logout: () => Promise<void>;
 }) {
@@ -210,9 +251,13 @@ function Workspace({
   const [settings, setSettings] = useState<UserSettings>(() =>
     DEFAULT_SETTINGS(theme, language),
   );
-  const [stack, setStack] = useState<Route[]>([{ name: "home" }]);
+  const [stack, setStack] = useState<Route[]>(() => initialRouteStack(user.id));
+  const [scope, setScope] = useState("ALL_OWNED");
+  const scopeInitialized = useRef(false);
   const [toastMessage, setToastMessage] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
+  const stackRef = useRef<Route[]>(stack);
+  stackRef.current = stack;
 
   const loadData = useCallback(async () => {
     const [profilesRes, zakatRes, settingsRes] = await Promise.all([
@@ -224,15 +269,45 @@ function Workspace({
     setSharedProfiles(profilesRes.sharedProfiles);
     setZakat(zakatRes);
     setSettings(settingsRes.settings);
+    if (!scopeInitialized.current) {
+      scopeInitialized.current = true;
+      const hasOwnedLedgers = profilesRes.profiles.some((profile) => profile.ledgers.length > 0);
+      if (!hasOwnedLedgers && profilesRes.sharedProfiles.length > 0) {
+        setScope(profilesRes.sharedProfiles[0].id);
+      }
+    }
     if (settingsRes.settings.language) {
       applyLanguage(settingsRes.settings.language);
     }
-  }, [applyLanguage]);
+    if (settingsRes.settings.theme === "dark" || settingsRes.settings.theme === "light") {
+      applyTheme(settingsRes.settings.theme);
+    }
+  }, [applyLanguage, applyTheme]);
 
   useEffect(() => {
     void loadData()
       .catch(() => undefined)
       .finally(() => setLoaded(true));
+  }, [loadData]);
+
+  // Refresh shared balances/shares when the app returns to the foreground.
+  useEffect(() => {
+    let last = Date.now();
+    const refreshOnWake = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - last < 10_000) return;
+      last = now;
+      void loadData().catch(() => undefined);
+    };
+    window.addEventListener("focus", refreshOnWake);
+    window.addEventListener("online", refreshOnWake);
+    document.addEventListener("visibilitychange", refreshOnWake);
+    return () => {
+      window.removeEventListener("focus", refreshOnWake);
+      window.removeEventListener("online", refreshOnWake);
+      document.removeEventListener("visibilitychange", refreshOnWake);
+    };
   }, [loadData]);
 
   const refresh = useCallback(async () => {
@@ -254,19 +329,56 @@ function Workspace({
 
   const route = stack[stack.length - 1];
 
+  // Keep the internal route stack in sync with the browser history so the
+  // platform back gesture/button (and Android hardware back) walk the same
+  // hierarchy as the in-app back buttons.
+  useEffect(() => {
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), rimbunStack: stackRef.current, rimbunUser: user.id },
+      "",
+    );
+    const onPopState = (event: PopStateEvent) => {
+      const next = event.state?.rimbunStack;
+      if (event.state?.rimbunUser === user.id && Array.isArray(next) && next.length > 0) {
+        stackRef.current = next;
+        setStack(next);
+      } else {
+        const home: Route[] = [{ name: "home" }];
+        stackRef.current = home;
+        setStack(home);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [user.id]);
+
   const navigate = useCallback((next: Route) => {
-    setStack((previous) => [...previous, next]);
-  }, []);
+    const nextStack = [...stackRef.current, next];
+    stackRef.current = nextStack;
+    window.history.pushState({ rimbunStack: nextStack, rimbunUser: user.id }, "");
+    setStack(nextStack);
+  }, [user.id]);
 
   const back = useCallback(() => {
-    setStack((previous) =>
-      previous.length > 1 ? previous.slice(0, -1) : previous,
-    );
+    if (stackRef.current.length <= 1) return;
+    if (Array.isArray(window.history.state?.rimbunStack)) {
+      window.history.back();
+      return;
+    }
+    const nextStack = stackRef.current.slice(0, -1);
+    stackRef.current = nextStack;
+    setStack(nextStack);
   }, []);
 
   const selectTab = useCallback((tab: Tab) => {
-    setStack([{ name: tab }]);
-  }, []);
+    const nextStack: Route[] = [{ name: tab }];
+    stackRef.current = nextStack;
+    window.history.replaceState(
+      { ...(window.history.state ?? {}), rimbunStack: nextStack, rimbunUser: user.id },
+      "",
+    );
+    setStack(nextStack);
+  }, [user.id]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -291,6 +403,8 @@ function Workspace({
       settings,
       theme,
       language,
+      scope,
+      setScope,
       route,
       navigate,
       back,
@@ -309,6 +423,8 @@ function Workspace({
       settings,
       theme,
       language,
+      scope,
+      setScope,
       route,
       navigate,
       back,

@@ -110,7 +110,7 @@ familyRoutes.post("/accounts", async (c) => {
         "INSERT INTO profiles (id, owner_user_id, name, type, birth_date) VALUES (?, ?, ?, 'SELF', ?)",
       ).bind(profileId, userId, displayName, birthDate),
       c.env.DB.prepare(
-        "INSERT INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 'ms', 38748.00, 2.50, 'HARTA')",
+        "INSERT INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'light', 'ms', 38748.00, 2.50, 'HARTA')",
       ).bind(userId),
     ]);
   } catch {

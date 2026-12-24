@@ -8,7 +8,7 @@ Antara muka baharu berada di **`apps/web/src/v2/`** dan menggantikan gaya Binanc
 
 ### Token warna (`styles.css`)
 
-Mod cerah ialah mod lalai pelayar baharu; pengguna boleh menukar **Mod gelap** dalam **Tetapan** (pilihan disimpan pada peranti). Token mengikut tema FigCraft:
+Pengguna baharu bermula dalam mod cerah dan boleh menukar **Mod gelap** dalam **Tetapan**. Tema disimpan dalam D1 dan dibaca semula setiap kali log masuk (pengguna sedia ada mengekalkan pilihan mereka). Token mengikut tema FigCraft:
 
 | Peranan | Cerah | Gelap |
 | --- | --- | --- |
@@ -32,8 +32,8 @@ Komponen lain menggunakan `--bg-board`, `--bg-nav`, `--control-track`, `--contro
 ### Tipografi & susun atur
 
 - **Figtree Variable** (dibundel melalui `@fontsource-variable/figtree`), berat 500/600/700. Tajuk halaman 20/600 (lh 32), jumlah utama 32/700 (home) atau 36/600 (lejar), label 12/500, medan 16, butang footer 16/600, navigasi 12/500–600.
-- **Rujukan 390×844**; shell dihadkan kepada lajur `--app-max` 430px dan berpusat pada tablet dengan latar `--bg-board` + bayang. Tiada status bar/home indicator palsu — web menggunakan `env(safe-area-inset-*)` dan `viewport-fit=cover`.
-- **Navigasi:** tab **Ringkasan / Lejar / Rekod / Unjuran / Zakat**; butang tengah **Rekod** terapung membuka Tambah Rekod. Top bar memaparkan mark Rimbun + avatar (menu Akaun: Keluarga, Tetapan). Subhalaman menggunakan `ScreenHeader` (butang kembali) dan `ActionBar` melekat di bawah.
+- **Rujukan 390×844**; shell dihadkan kepada lajur `--app-max` 430px dan berpusat pada tablet dengan latar `--bg-board` + bayang. Chrome peranti FigCraft (status bar 44px dengan 9:41/isyarat/WiFi/bateri dan home indicator 132×5) dirender dalam pelayar; dalam mod `display-mode: standalone` chrome palsu disembunyikan dan `env(safe-area-inset-*)` (dengan `viewport-fit=cover`) mengambil alih. Butang dan helaian menggunakan safe area bawah.
+- **Navigasi:** tab **Ringkasan / Lejar / Rekod / Unjuran / Zakat**; butang tengah **Rekod** terapung membuka Tambah Rekod. Top bar memaparkan mark Rimbun + avatar (menu Akaun: Keluarga, Tetapan). Subhalaman menggunakan `ScreenHeader` (butang kembali) dan `ActionBar` melekat di bawah. Stack laluan disegerakkan dengan History API: butang/gestur Back pelayar dan Android mempop skrin dalam aplikasi, Forward berfungsi, dan muat semula halaman memulihkan skrin semasa melalui `history.state`.
 - **Helaian bawah (`Sheet`)** untuk Log masuk, Akaun baharu, pemilih, sijil ASBF, padam dan lain-lain; fokus terperangkap, `Esc`/skrim menutup, fokus dipulihkan.
 - **Platform mudah alih:** input 16px, `100dvh`, `overscroll-behavior: none`, `touch-action: manipulation`, `:active` press feedback, `:hover` hanya pada `(hover: hover) and (pointer: fine)`, `user-select: none` pada kawalan sahaja.
 - **Aksesibiliti:** label medan bersambung (`htmlFor`/`useId`), `aria-invalid`, peranan dialog/switch/listbox, `aria-current` pada tab, `role="status"` untuk toast.
@@ -47,7 +47,7 @@ Komponen lain menggunakan `--bg-board`, `--bg-nav`, `--control-track`, `--contro
 - **Log masuk** — emel dahulu: akaun sedia ada → kata laluan; akaun baharu (dicipta ADMIN melalui Keluarga) → tetapkan kata laluan; pautan jemputan `/invite/:token` masih disokong.
 - **Tetapan** — akaun, bahasa (**Bahasa Melayu / English**) dan Mod gelap; versi Rimbun; log keluar. Semua teks melalui `t()` dalam `v2/i18n.tsx` (kamus `EN` lengkap); bulan/tarikh dan sapaan juga mengikut bahasa.
 - **Pemetaan kod dana:** paparan menggunakan kod pendek FigCraft (`ASB3_DIDIK` → `ASB3`, `ASM2_WAWASAN` → `ASM2`, sijil ASBF → `ASBF`) melalui `fundCodeText()`; API/DB kekal dengan kod penuh.
-- **Tema & bahasa:** tema ialah pilihan peranti (`localStorage` `rimbun-theme-v2`) dan turut dihantar ke `/api/settings`; bahasa disimpan dalam D1 (`user_settings.language`) dan dimuatkan semula selepas log masuk.
+- **Tema & bahasa:** tema dan bahasa disimpan dalam D1 (`user_settings.theme` / `user_settings.language`), dimuatkan semula selepas log masuk dan turut dicerminkan ke `localStorage` untuk paparan awal; menukar tema menghantar `PATCH /api/settings`.
 
 ## 2. Spesifikasi PWA & Polisi Kemas Kini (Tiada *Silent Reload*)
 

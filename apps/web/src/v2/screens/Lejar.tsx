@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import { HoldingRow, ProfileChips } from "../components";
 import { useApp } from "../context";
@@ -7,9 +7,8 @@ import { formatRm } from "../../lib/format";
 
 import "./ledger.css";
 export function LejarScreen() {
-  const { profiles, sharedProfiles, navigate } = useApp();
+  const { profiles, sharedProfiles, navigate, scope, setScope } = useApp();
   const { t } = useI18n();
-  const [scope, setScope] = useState("ALL_OWNED");
 
   const allProfiles = useMemo(
     () => [...profiles, ...sharedProfiles],
@@ -71,6 +70,8 @@ export function LejarScreen() {
           <ProfileChips options={chips} value={activeScope} onChange={setScope} />
         </div>
       </div>
+
+      <div className="rule lejar-rule" />
 
       <section className="lejar-list-section">
         <h2 className="section-heading lejar-list-section__title">

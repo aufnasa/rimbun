@@ -74,14 +74,17 @@ function FamilyFormContent({
   account?: FamilyAccount;
   onBack: () => void;
 }) {
-  const { profiles, refresh, toast } = useApp();
+  const { profiles, refresh, toast, user } = useApp();
   const { t } = useI18n();
+  const canCreateMain = user.role === "ADMIN";
 
   const editingProfile = Boolean(profile);
   const editingAccount = Boolean(account);
   const isEdit = editingProfile || editingAccount;
 
-  const [role, setRole] = useState<Role>(editingProfile ? "child" : "main");
+  const [role, setRole] = useState<Role>(
+    editingProfile ? "child" : canCreateMain ? "main" : "child",
+  );
   const [name, setName] = useState(profile?.name ?? account?.displayName ?? "");
   const [email, setEmail] = useState(account?.email ?? "");
   const [birthDate, setBirthDate] = useState(
@@ -295,7 +298,7 @@ function FamilyFormContent({
 
   const roleOptions: { value: Role; label: string }[] = [
     { value: "child", label: t("Sub-profil") },
-    { value: "main", label: t("Akaun utama") },
+    ...(canCreateMain ? [{ value: "main" as const, label: t("Akaun utama") }] : []),
   ];
 
   return (

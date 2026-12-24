@@ -40,8 +40,8 @@ function ReceiptIllustration() {
       <div className="scanner-receipt__rule" />
       <div className="scanner-receipt__type">{t("CARUMAN")}</div>
       <div className="scanner-receipt__amount">RM1,500.00</div>
-      <div className="scanner-receipt__rule" style={{ marginTop: 8 }} />
-      <div className="scanner-receipt__label" style={{ marginTop: 12 }}>
+      <div className="scanner-receipt__rule" style={{ marginTop: 10 }} />
+      <div className="scanner-receipt__label" style={{ marginTop: 11 }}>
         {t("Tarikh")}
       </div>
       <div className="scanner-receipt__value">{t("01 Dis 2026")}</div>
@@ -78,17 +78,13 @@ export function ReceiptScanScreen({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setError("");
-    if (file.size > 5 * 1024 * 1024) {
-      setError(t("Saiz fail terlalu besar. Maksimum 5MB."));
-      return;
-    }
     setProcessing(true);
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(file.type.startsWith("image/") ? objectUrl : null);
     try {
       const compressed = await compressReceiptFile(file);
-      if (compressed.size > 5 * 1024 * 1024) {
-        setError(t("Saiz fail terlalu besar. Maksimum 5MB."));
+      if (compressed.size > 500 * 1024) {
+        setError(t("Saiz fail terlalu besar. Maksimum 500KB."));
         return;
       }
       const result = await api.extractReceipt(compressed);
@@ -174,7 +170,7 @@ export function ReceiptScanScreen({
         </div>
 
         <div className="scan-format-hint">
-          <IconInfoCircle size={18} stroke={1.7} aria-hidden="true" />
+          <IconInfoCircle size={14} stroke={1.7} aria-hidden="true" />
           <span>{t("JPEG, PNG, WebP atau PDF · maksimum 500KB.")}</span>
         </div>
       </div>

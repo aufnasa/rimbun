@@ -47,6 +47,8 @@ export interface AppContextValue {
   settings: UserSettings;
   theme: Theme;
   language: Lang;
+  scope: string;
+  setScope: (scope: string) => void;
   route: Route;
   navigate: (route: Route) => void;
   back: () => void;

@@ -15,9 +15,8 @@ import type { LedgerSummary } from "../../lib/types";
 
 import "./ledger.css";
 export function HomeScreen() {
-  const { user, profiles, sharedProfiles, zakat, navigate } = useApp();
+  const { user, profiles, sharedProfiles, zakat, navigate, scope, setScope } = useApp();
   const { t, lang } = useI18n();
-  const [scope, setScope] = useState("ALL_OWNED");
   const [hideAmounts, setHideAmounts] = useState(false);
 
   const allProfiles = useMemo(
@@ -69,6 +68,7 @@ export function HomeScreen() {
     hideAmounts ? `RM${"•".repeat(6)}` : formatRm(value, digits);
 
   const firstName = user.displayName.trim().split(/\s+/)[0] || user.displayName;
+  const ownedLedgerCount = profiles.reduce((count, profile) => count + profile.ledgers.length, 0);
 
   return (
     <>
@@ -82,7 +82,7 @@ export function HomeScreen() {
         </div>
       </div>
 
-      <div className="rule rule--bleed" />
+      <div className="rule" />
 
       <section className="home-summary">
         <div className="home-summary__label-row">
@@ -117,22 +117,24 @@ export function HomeScreen() {
           <div className="home-stat home-stat--second">
             <div className="home-stat__label">{t("Zakat Kelas A")}</div>
             <div className="home-stat__value">
-              {money(zakat?.summary.totalZakatPayableRm ?? 0)}
+              {activeScope === "ALL_OWNED"
+                ? money(zakat?.summary.totalZakatPayableRm ?? 0)
+                : "—"}
             </div>
           </div>
         </div>
       </section>
 
-      <div className="rule rule--bleed" />
+      <div className="rule" />
 
       <div className="home-actions">
-        {!isSharedScope && (
+        {!isSharedScope && ownedLedgerCount > 0 && (
           <button
             type="button"
             className="btn btn--gold"
             onClick={() => navigate({ name: "record-new", startScan: true })}
           >
-            <IconScan size={20} stroke={1.7} aria-hidden="true" />
+            <IconScan size={18} stroke={1.7} aria-hidden="true" />
             {t("Imbas resit")}
           </button>
         )}
@@ -154,8 +156,8 @@ export function HomeScreen() {
             className="text-link"
             onClick={() => navigate({ name: "ledgers" })}
           >
-            {t("Lihat semua")}
-            <IconChevronRight size={16} stroke={1.8} aria-hidden="true" />
+            <span>{t("Lihat semua")}</span>
+            <IconChevronRight size={20} stroke={1.5} aria-hidden="true" />
           </button>
         </div>
         <div className="holdings-list">

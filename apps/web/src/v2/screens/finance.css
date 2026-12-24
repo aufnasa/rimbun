@@ -20,7 +20,7 @@
 
 /* 44px round action in the title row: keep the title at the same y as pages without one. */
 .fin-tab-head__action {
-  margin: -6px 0;
+  margin: -8px 0 -4px;
 }
 
 .fin-eyebrow {
@@ -390,6 +390,18 @@ button.proj-row:active .proj-row__value {
   margin-top: 15px;
 }
 
+.zk-holdings-head .text-link {
+  margin-top: 2px;
+}
+
+.zk .status-pill {
+  min-width: 110px;
+}
+
+.zk-holdings .holding-row__name {
+  margin-top: 0;
+}
+
 .zk-holdings {
   margin-top: 10px;
 }
@@ -461,14 +473,15 @@ button.proj-row:active .proj-row__value {
 
 .zs-estimate__pill {
   position: absolute;
-  top: 18px;
-  right: 16px;
+  top: 17px;
+  right: 15px;
 }
 
 .zs-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 98px;
   height: 28px;
   padding: 0 10px;
   border-radius: 14px;

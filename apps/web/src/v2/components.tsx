@@ -143,7 +143,7 @@ export function TopBar() {
                 <IconUsers size={20} stroke={1.7} aria-hidden="true" />
                 <span>{t("Keluarga")}</span>
                 <IconChevronRight
-                  size={18}
+                  size={20}
                   stroke={1.7}
                   className="avatar-menu__chevron"
                   aria-hidden="true"
@@ -161,7 +161,7 @@ export function TopBar() {
                 <IconSettings size={20} stroke={1.7} aria-hidden="true" />
                 <span>{t("Tetapan")}</span>
                 <IconChevronRight
-                  size={18}
+                  size={20}
                   stroke={1.7}
                   className="avatar-menu__chevron"
                   aria-hidden="true"
@@ -210,8 +210,8 @@ export function BottomNav() {
             >
               <span className="nav-tab__icon">
                 <Icon
-                  size={20}
-                  stroke={activeTab === item.id ? 1.9 : 1.7}
+                  size={24}
+                  stroke={activeTab === item.id ? 1.7 : 1.5}
                   aria-hidden="true"
                 />
               </span>
@@ -227,7 +227,7 @@ export function BottomNav() {
           onClick={() => navigate({ name: "record-new" })}
         >
           <span className="nav-record__button">
-            <IconPlus size={22} stroke={2} aria-hidden="true" />
+            <IconPlus size={24} stroke={2.2} aria-hidden="true" />
           </span>
           <span className="nav-record__label">{t("Rekod")}</span>
         </button>
@@ -244,8 +244,8 @@ export function BottomNav() {
             >
               <span className="nav-tab__icon">
                 <Icon
-                  size={20}
-                  stroke={activeTab === item.id ? 1.9 : 1.7}
+                  size={24}
+                  stroke={activeTab === item.id ? 1.7 : 1.5}
                   aria-hidden="true"
                 />
               </span>
@@ -407,9 +407,9 @@ export function Sheet({
         aria-labelledby={title ? titleId : undefined}
       >
         <div className="sheet__handle" aria-hidden="true" />
-        <div className="sheet__head">
+        <div className={`sheet__head${eyebrow ? " sheet__head--eyebrow" : ""}`}>
           <div style={{ minWidth: 0 }}>
-            {eyebrow && <div style={{ marginBottom: 12 }}>{eyebrow}</div>}
+            {eyebrow && <div style={{ marginBottom: 8 }}>{eyebrow}</div>}
             {title && (
               <h2 className="sheet__title" id={titleId}>
                 {title}
@@ -427,9 +427,7 @@ export function Sheet({
         </div>
         <div className="sheet__body">
           {description && (
-            <p className="sheet__description" style={{ marginBottom: 18 }}>
-              {description}
-            </p>
+            <p className="sheet__description">{description}</p>
           )}
           {children}
         </div>
@@ -458,9 +456,18 @@ export function ConfirmSheet({
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <p style={{ fontSize: 14, lineHeight: "20px", color: "var(--text-muted)" }}>{message}</p>
+      {error && (
+        <p className="form-error" role="alert" style={{ marginTop: 12 }}>
+          {error}
+        </p>
+      )}
       <div className="sheet__actions">
         <button type="button" className="btn btn--secondary" onClick={onClose}>
           {t("Batal")}
@@ -471,8 +478,15 @@ export function ConfirmSheet({
           disabled={busy}
           onClick={async () => {
             setBusy(true);
+            setError("");
             try {
               await onConfirm();
+            } catch (err) {
+              setError(
+                err instanceof Error && err.message
+                  ? err.message
+                  : t("Gagal. Cuba lagi."),
+              );
             } finally {
               setBusy(false);
             }

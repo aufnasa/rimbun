@@ -242,7 +242,7 @@ function AccountSheet({
           <span className="auth-identity__avatar">
             {getInitials(state.displayName || state.email)}
           </span>
-          <span style={{ minWidth: 0 }}>
+          <span className="auth-identity__text">
             <span className="auth-identity__name" style={{ display: "block" }}>
               {state.displayName || t("Ahli keluarga")}
             </span>

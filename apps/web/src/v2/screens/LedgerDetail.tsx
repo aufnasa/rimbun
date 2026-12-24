@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  IconAdjustmentsHorizontal,
+  IconAdjustments,
   IconCheck,
   IconChevronDown,
   IconMinus,
@@ -23,6 +23,7 @@ import type {
 } from "../../lib/types";
 import type { TxnType } from "@rimbun/finance-core";
 import {
+  ConfirmSheet,
   DateField,
   MoneyField,
   ScreenHeader,
@@ -76,6 +77,7 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
   const [error, setError] = useState("");
   const [fyOpen, setFyOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [certDelete, setCertDelete] = useState<{ id: string; label: string } | null>(null);
   const [certValue, setCertValue] = useState("100000");
   const [certLabel, setCertLabel] = useState(t("Sijil ASBF 1"));
   const [certStart, setCertStart] = useState(todayIso());
@@ -141,13 +143,17 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
 
   const { ledger, bmb, transactions } = detail;
   const isOwner = ledger.permission === "OWNER";
-  const certificates = profiles
+  const certificates = [...profiles, ...sharedProfiles]
     .flatMap((p) => p.certificates.map((cert) => ({ ...cert, profileId: p.id })))
     .filter((cert) => cert.profileId === ledgerMeta?.profileId);
   const profileCerts = certificates.filter((cert) => cert.fundCode === ledger.fundCode);
 
-  const maxBmb = Math.max(...bmb.months.map((month) => month.minBalance), 1);
-  const barHeight = (value: number) => Math.max(5, Math.round((value / maxBmb) * 61));
+  const bmbValues = bmb.months.map((month) => month.minBalance);
+  const maxBmb = Math.max(...bmbValues, 1);
+  const minBmb = Math.min(...bmbValues, maxBmb);
+  // FigCraft's BMB chart uses a 27–61px band: the lowest month still shows a bar.
+  const barHeight = (value: number) =>
+    Math.round(27 + ((value - minBmb) / Math.max(maxBmb - minBmb, 1)) * 34);
 
   const monthLabel = (month: number) =>
     ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][month - 1] ?? "";
@@ -192,28 +198,30 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
 
   return (
     <>
-      <ScreenHeader
-        title={fundCodeText(ledger.fundCode)}
+      <div className="ledger-header">
+        <ScreenHeader
+          title={fundCodeText(ledger.fundCode)}
         inlineAfter={
           <span className="pill pill--gold ledger-header__title-pill">
             {t("Kelas {kelas}", { kelas: ledger.zakatClass })}
           </span>
         }
-        subtitle={ledger.fundName}
-        onBack={back}
-        right={
-          isOwner ? (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Tetapan lejar")}
-              onClick={openLedgerForm}
-            >
-              <IconAdjustmentsHorizontal size={20} stroke={1.7} aria-hidden="true" />
-            </button>
-          ) : undefined
-        }
-      />
+          subtitle={ledger.fundName}
+          onBack={back}
+          right={
+            isOwner ? (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t("Tetapan lejar")}
+                onClick={openLedgerForm}
+              >
+                <IconAdjustments size={20} stroke={1.7} aria-hidden="true" />
+              </button>
+            ) : undefined
+          }
+        />
+      </div>
 
       <div className="ledger-balance-block">
         <div className="ledger-balance">{formatRm(bmb.endingBalance)}</div>
@@ -233,7 +241,7 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
         </div>
       </div>
 
-      <div className="rule rule--bleed" style={{ marginTop: 12 }} />
+      <div className="rule" style={{ marginTop: 12 }} />
 
       <section className="ledger-section">
         <div className="ledger-bmb-head">
@@ -266,17 +274,19 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
           </div>
         </div>
 
-        {profileCerts.length > 0 && (
+        {(profileCerts.length > 0 || isOwner) && (
           <button type="button" className="asbf-card" onClick={() => setCertOpen(true)}>
             <span className="asbf-card__icon">
               <IconShieldCheck size={18} stroke={1.7} aria-hidden="true" />
             </span>
-            <span style={{ minWidth: 0 }}>
+            <span className="asbf-card__text">
               <span className="asbf-card__title" style={{ display: "block" }}>
                 {t("Sijil ASBF")}
               </span>
               <span className="asbf-card__meta" style={{ display: "block" }}>
-                {t("Nilai sijil")} · {formatRm(profileCerts.reduce((sum, cert) => sum + cert.certificateValueRm, 0))}
+                {profileCerts.length > 0
+                  ? `${t("Nilai sijil")} · ${formatRm(profileCerts.reduce((sum, cert) => sum + cert.certificateValueRm, 0))}`
+                  : t("Tambah sijil ASBF")}
               </span>
             </span>
             <IconChevronDown
@@ -408,12 +418,7 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
                     type="button"
                     className="icon-button icon-button--bare"
                     aria-label={t("Padam sijil")}
-                    onClick={async () => {
-                      await api.deleteCertificate(cert.id);
-                      await refresh();
-                      if (profileCerts.length <= 1) setCertOpen(false);
-                      toast(t("Sijil dipadam."));
-                    }}
+                    onClick={() => setCertDelete({ id: cert.id, label: cert.label })}
                   >
                     <IconTrash size={18} stroke={1.7} aria-hidden="true" />
                   </button>
@@ -461,6 +466,28 @@ export function LedgerDetailScreen({ ledgerId }: { ledgerId: string }) {
           </form>
         )}
       </Sheet>
+
+      <ConfirmSheet
+        open={certDelete !== null}
+        title={t("Padam sijil")}
+        message={
+          certDelete
+            ? t("Padam sijil {label}? Tindakan ini tidak boleh dibatalkan.", {
+                label: certDelete.label,
+              })
+            : ""
+        }
+        confirmLabel={t("Padam")}
+        danger
+        onClose={() => setCertDelete(null)}
+        onConfirm={async () => {
+          if (!certDelete) return;
+          await api.deleteCertificate(certDelete.id);
+          await refresh();
+          setCertDelete(null);
+          toast(t("Sijil dipadam."));
+        }}
+      />
     </>
   );
 }

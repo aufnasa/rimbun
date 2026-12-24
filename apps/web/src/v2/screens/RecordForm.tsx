@@ -46,7 +46,7 @@ const TXN_TYPES: TxnType[] = [
 ];
 
 export function RecordFormScreen(props: Props) {
-  const { profiles, refresh, back, toast } = useApp();
+  const { profiles, refresh, back, navigate, toast } = useApp();
   const { t, lang } = useI18n();
 
   const ownedLedgers = useMemo(
@@ -188,6 +188,28 @@ export function RecordFormScreen(props: Props) {
     }
   };
 
+  if (!fixedEdit && ownedLedgers.length === 0) {
+    return (
+      <div className="form-view">
+        <ScreenHeader
+          title={t("Tambah Rekod")}
+          subtitle={t("Rekod transaksi baharu untuk lejar.")}
+          onBack={back}
+        />
+        <div className="empty-state">
+          <p>{t("Belum ada lejar dana ditambah.")}</p>
+          <button
+            type="button"
+            className="btn btn--gold empty-state__action"
+            onClick={() => navigate({ name: "ledger-new" })}
+          >
+            {t("Tambah Lejar")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (scanning) {
     return (
       <div className="form-view">
@@ -223,7 +245,7 @@ export function RecordFormScreen(props: Props) {
             <span className="record-banner__icon">
               <IconCamera size={18} stroke={1.7} aria-hidden="true" />
             </span>
-            <span style={{ minWidth: 0, flex: 1 }}>
+            <span className="record-banner__text">
               <span className="record-banner__title" style={{ display: "block" }}>
                 {t("Imbas resit")}
               </span>
@@ -370,9 +392,9 @@ export function RecordFormScreen(props: Props) {
         onClose={() => setDeleteOpen(false)}
         onConfirm={async () => {
           if (!fixedEdit) return;
-          setDeleteOpen(false);
           await api.deleteTransaction(props.ledgerId, props.txn.id);
           await refresh();
+          setDeleteOpen(false);
           toast(t("Rekod dipadam."));
           back();
         }}

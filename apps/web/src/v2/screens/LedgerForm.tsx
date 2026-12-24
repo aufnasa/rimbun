@@ -184,7 +184,7 @@ export function LedgerFormScreen(props: Props) {
   }
 
   return (
-    <div className="form-view">
+    <div className={`form-view ledger-form ${isEdit ? "ledger-form--edit" : "ledger-form--add"}`}>
       <ScreenHeader
         title={isEdit ? t("Edit Lejar") : t("Tambah Lejar")}
         subtitle={

@@ -111,8 +111,8 @@ export function ZakatScreen() {
                 className="text-link"
                 onClick={() => navigate({ name: "ledgers" })}
               >
-                {t("Lihat semua")}
-                <IconChevronRight size={16} stroke={1.8} aria-hidden="true" />
+                <span>{t("Lihat semua")}</span>
+                <IconChevronRight size={20} stroke={1.5} aria-hidden="true" />
               </button>
             </div>
 

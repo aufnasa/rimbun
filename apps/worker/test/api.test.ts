@@ -638,7 +638,7 @@ describe("Rimbun Worker API integration", () => {
       settings: { language: string; theme: string; zakatNisabRm: number };
     }>();
     expect(initialData.settings.language).toBe("ms");
-    expect(initialData.settings.theme).toBe("dark");
+    expect(initialData.settings.theme).toBe("light");
 
     const patched = await req("/api/settings", {
       method: "PATCH",

@@ -229,6 +229,8 @@ const EN: Record<string, string> = {
   "Padam rekod {type} {date}? BMB dan dividen akan dikira semula.": "Delete {type} record dated {date}? BMB and dividends will be recalculated.",
   "Padam rekod ini": "Delete this record",
   "Padam sijil": "Delete certificate",
+  "Padam sijil {label}? Tindakan ini tidak boleh dibatalkan.": "Delete certificate {label}? This action cannot be undone.",
+  "Gagal. Cuba lagi.": "Something went wrong. Please try again.",
   "Paparan": "Display",
   "Pastikan jumlah dan tarikh kelihatan jelas.": "Make sure the amount and date are clearly visible.",
   "Pautan jemputan tidak sah atau telah tamat tempoh.": "The invitation link is invalid or has expired.",
@@ -274,6 +276,7 @@ const EN: Record<string, string> = {
   "Rujukan": "Reference",
   "Sahkan kata laluan": "Confirm password",
   "Saiz fail terlalu besar. Maksimum 5MB.": "File size is too large. Maximum 5MB.",
+  "Saiz fail terlalu besar. Maksimum 500KB.": "File size is too large. Maximum 500KB.",
   "Sasaran caruman bulanan": "Monthly contribution target",
   "Sasaran caruman bulanan mesti 0 atau lebih.": "Monthly contribution target must be 0 or more.",
   "Satu lejar bagi setiap dana dalam setiap profil.": "One ledger per fund in each profile.",
@@ -351,9 +354,19 @@ const EN: Record<string, string> = {
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
+/** English singular forms for count-based labels. */
+const EN_SINGULAR: Record<string, string> = {
+  "{count} dana": "{count} fund",
+  "{count} profil": "{count} profile",
+  "Akaun utama · {count} lejar": "Main account · {count} ledger",
+  "Sub-profil · {count} lejar": "Sub-profile · {count} ledger",
+  "Sub-profil anak · {count} lejar": "Child sub-profile · {count} ledger",
+};
+
 export function makeTranslator(lang: Lang): Translate {
   return (key, vars) => {
-    const template = lang === "en" ? (EN[key] ?? key) : key;
+    const singular = lang === "en" && vars?.count === 1 ? EN_SINGULAR[key] : undefined;
+    const template = lang === "en" ? (singular ?? EN[key] ?? key) : key;
     if (!vars) return template;
     return template.replace(/\{(\w+)\}/g, (_, name: string) =>
       vars[name] === undefined ? `{${name}}` : String(vars[name]),

@@ -99,7 +99,7 @@ authRoutes.post("/setup", async (c) => {
         "INSERT INTO profiles (id, owner_user_id, name, type) VALUES (?, ?, ?, 'SELF')",
       ).bind(profileId, userId, displayName),
       c.env.DB.prepare(
-        "INSERT INTO user_settings (user_id, theme, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 38748.00, 2.50, 'HARTA')",
+        "INSERT INTO user_settings (user_id, theme, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'light', 38748.00, 2.50, 'HARTA')",
       ).bind(userId),
     ]);
   } catch {
@@ -204,7 +204,7 @@ authRoutes.post("/setup-account", async (c) => {
        )`,
     ).bind(crypto.randomUUID(), row.id, row.display_name, row.id),
     c.env.DB.prepare(
-      "INSERT OR IGNORE INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 'ms', 38748.00, 2.50, 'HARTA')",
+      "INSERT OR IGNORE INTO user_settings (user_id, theme, language, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'light', 'ms', 38748.00, 2.50, 'HARTA')",
     ).bind(row.id),
   ]);
 
@@ -403,7 +403,7 @@ authRoutes.post("/accept-invite", async (c) => {
       "INSERT INTO profiles (id, owner_user_id, name, type) VALUES (?, ?, ?, 'SELF')",
     ).bind(profileId, userId, invite.display_name),
     c.env.DB.prepare(
-      "INSERT INTO user_settings (user_id, theme, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'dark', 38748.00, 2.50, 'HARTA')",
+      "INSERT INTO user_settings (user_id, theme, zakat_nisab_rm, zakat_rate_pct, zakat_method) VALUES (?, 'light', 38748.00, 2.50, 'HARTA')",
     ).bind(userId),
     c.env.DB.prepare(
       "UPDATE user_invites SET used_at = datetime('now') WHERE id = ?",
