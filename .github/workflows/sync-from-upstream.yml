@@ -1,0 +1,111 @@
+name: Sync deployment repo
+
+# Canonical source of truth: the public aufnasa/rimbun repository. This workflow is committed
+# there and mirrored into the private deployment repository, where it runs. It copies the
+# upstream main branch into the deployment repository while preserving the deployment
+# repository's wrangler.jsonc (Cloudflare resource ids plus deployment vars). The deployment
+# repository's main branch is rewritten to upstream history plus one config-preservation
+# commit, so the deployment repo stays aligned with upstream without losing its resources.
+#
+# Opt-in in the deployment repository:
+#   gh variable set RIMBUN_SYNC_ENABLED --repo <owner>/<deployment-repo> --body true
+#   gh variable set RIMBUN_UPSTREAM_REPO --repo <owner>/<deployment-repo> --body aufnasa/rimbun
+# RIMBUN_UPSTREAM_REPO is optional and defaults to aufnasa/rimbun. The upstream repository must
+# be public, because it is cloned anonymously. The upstream workflow is inactive in the public
+# source repository unless someone deliberately enables it there.
+#
+# No secrets are required for code, docs and config changes: the deployment repo is pushed with
+# its own GITHUB_TOKEN. GitHub does not let a GitHub App token (GITHUB_TOKEN) create or update
+# files under .github/workflows/*. If upstream changes a workflow file, set RIMBUN_SYNC_TOKEN in
+# the deployment repository to a fine-grained PAT (Contents: read/write, Workflows: read/write
+# on that repository). Without it, the job stops before pushing workflow-file changes and tells
+# you what is missing.
+#
+# Runs every 30 minutes (about 1,440 Actions minutes/month in a private deployment repo, inside
+# the free 2,000-minute allowance). Use "Run workflow" for an immediate sync. See
+# docs/06-SELFHOST-RUNBOOK.md section 5 for the full operational procedure.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-deployment-repo
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    # Opt-in: the public source repo and forks that have not configured the variable skip this
+    # job, so cloning the project never silently overwrites local customisations.
+    if: vars.RIMBUN_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Mirror upstream main into this repository
+        env:
+          # GITHUB_TOKEN is enough for code/docs. Workflow-file changes need a PAT with the
+          # Workflows permission; set RIMBUN_SYNC_TOKEN in the deployment repo to enable those.
+          GH_TOKEN: ${{ secrets.RIMBUN_SYNC_TOKEN || github.token }}
+          HAS_SYNC_TOKEN: ${{ secrets.RIMBUN_SYNC_TOKEN != '' }}
+          TARGET_REPO: ${{ github.repository }}
+          UPSTREAM_REPO: ${{ vars.RIMBUN_UPSTREAM_REPO || 'aufnasa/rimbun' }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$UPSTREAM_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::RIMBUN_UPSTREAM_REPO must look like owner/repo (got: $UPSTREAM_REPO)."
+            exit 1
+          fi
+          if [ "$UPSTREAM_REPO" = "$TARGET_REPO" ]; then
+            echo "upstream and target are the same repository; nothing to sync"
+            exit 0
+          fi
+
+          git clone --quiet --branch main --single-branch "https://github.com/${UPSTREAM_REPO}.git" upstream
+          cd upstream
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${TARGET_REPO}.git"
+          git fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main'
+
+          # The deployment repo owns the Cloudflare resource ids and deployment-specific vars.
+          # Preserve the whole config file. Upstream changes to wrangler.jsonc (new bindings or
+          # vars) must be merged into the deployment repo manually; this job is deliberately
+          # conservative because dropping ids would orphan the deployed D1/KV/R2 resources.
+          if git cat-file -e origin/main:wrangler.jsonc 2>/dev/null; then
+            git show origin/main:wrangler.jsonc > /tmp/rimbun-wrangler.jsonc
+            cp /tmp/rimbun-wrangler.jsonc wrangler.jsonc
+            echo "preserved deployment wrangler.jsonc (Cloudflare ids and vars)"
+          else
+            echo "::warning::deployment repo has no wrangler.jsonc; keeping the upstream copy"
+          fi
+
+          git add -A
+
+          if git diff --cached --quiet origin/main; then
+            echo "deployment repo already in sync with ${UPSTREAM_REPO}; nothing to push"
+            exit 0
+          fi
+
+          # GITHUB_TOKEN cannot push workflow changes. Detect that before pushing so the error is
+          # actionable and nothing is force-pushed.
+          if git diff --cached --name-only origin/main | grep -qE '^\.github/workflows/'; then
+            if [ "${HAS_SYNC_TOKEN:-false}" != "true" ]; then
+              echo "::error::Upstream changed .github/workflows/*; GITHUB_TOKEN cannot push workflow changes. Add RIMBUN_SYNC_TOKEN (fine-grained PAT with Contents and Workflows read/write on ${TARGET_REPO}) and re-run, or sync the workflow files manually."
+              exit 1
+            fi
+          fi
+
+          UPSTREAM_SHA="$(git rev-parse --short HEAD)"
+          git commit -m "chore: sync from upstream ${UPSTREAM_REPO}@${UPSTREAM_SHA}" -m "Preserve deployment wrangler.jsonc (Cloudflare resource ids and vars)."
+
+          # --force-with-lease protects a manual commit that lands in the deployment repo
+          # between our fetch and push: the job fails instead of silently clobbering it.
+          git push --force-with-lease=refs/heads/main:"$(git rev-parse origin/main)" origin HEAD:main
+          echo "synced ${UPSTREAM_SHA} from ${UPSTREAM_REPO} to ${TARGET_REPO}"
