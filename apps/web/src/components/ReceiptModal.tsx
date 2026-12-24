@@ -268,8 +268,8 @@ export function ReceiptModal({ open, profiles, onClose, onSaved }: ReceiptModalP
           </label>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               Tarikh Transaksi
             </span>
@@ -282,7 +282,7 @@ export function ReceiptModal({ open, profiles, onClose, onSaved }: ReceiptModalP
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
               No. Rujukan (Pilihan)
             </span>

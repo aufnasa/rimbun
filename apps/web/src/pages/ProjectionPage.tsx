@@ -6,8 +6,6 @@ import { Switch } from "../components/ui";
 import { downloadCsv, formatRm } from "../lib/format";
 import type { ProfileData } from "../lib/types";
 
-const YEAR_PRESETS = [5, 10, 15, 20, 30, 40, 50, 100];
-
 export function ProjectionPage({
   profiles,
   sharedProfiles,
@@ -114,44 +112,31 @@ export function ProjectionPage({
       <section className="card flex flex-col gap-4 p-4 sm:p-5">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold">Tempoh</span>
-            <span className="text-xs font-semibold tabular-nums" style={{ color: "var(--accent-text)" }}>
+            <label htmlFor="projection-years" className="text-xs font-semibold">
+              Tempoh
+            </label>
+            <output
+              htmlFor="projection-years"
+              className="text-xs font-semibold tabular-nums"
+              style={{ color: "var(--accent-text)" }}
+            >
               {years} Tahun
-            </span>
+            </output>
           </div>
-          <div className="scroll-x mt-2" role="group" aria-label="Preset tempoh">
-            {YEAR_PRESETS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={years === p}
-                onClick={() => setYears(p)}
-                className="chip min-h-[36px] justify-center px-3 tabular-nums"
-              >
-                {p}T
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 flex items-center gap-3">
-            <input
-              type="range"
-              min={1}
-              max={100}
-              value={years}
-              onChange={(e) => setYears(Number(e.target.value))}
-              className="w-full"
-              aria-label="Tempoh dalam tahun"
-            />
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={100}
-              value={years}
-              onChange={(e) => setYears(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-              className="field w-[70px] shrink-0 px-2 text-center text-sm tabular-nums"
-              aria-label="Tahun"
-            />
+          <input
+            id="projection-years"
+            type="range"
+            min={1}
+            max={100}
+            step={1}
+            value={years}
+            onChange={(e) => setYears(Number(e.target.value))}
+            className="mt-2 w-full"
+            aria-label="Tempoh dalam tahun"
+          />
+          <div className="flex justify-between text-[11px] tabular-nums" style={{ color: "var(--text-secondary)" }}>
+            <span>1 Tahun</span>
+            <span>100 Tahun</span>
           </div>
         </div>
 

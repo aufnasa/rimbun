@@ -2,8 +2,17 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-const CACHE_NAME = "rimbun-shell-v1";
-const SHELL_URLS = ["/", "/manifest.webmanifest"];
+const CACHE_NAME = "rimbun-shell-v2";
+const SHELL_URLS = [
+  "/",
+  "/manifest.webmanifest",
+  "/favicon.ico",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   // Strictly NO self.skipWaiting() here — no silent reload.

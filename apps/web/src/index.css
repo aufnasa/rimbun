@@ -86,6 +86,8 @@ select {
 
 .field {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   border-radius: 0.75rem;
   border: 1px solid var(--border-hairline);
@@ -132,6 +134,24 @@ input[type="checkbox"] {
 input[type="range"] {
   accent-color: var(--accent-text);
   height: 28px;
+}
+
+/* Date fields have a wide intrinsic width on WebKit. Let them shrink
+   inside grid and flex columns so they never overflow to the right. */
+input[type="date"].field {
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+input[type="date"]::-webkit-datetime-edit {
+  min-width: 0;
+  padding: 0;
 }
 
 /* ---------- Buttons ---------- */
@@ -300,6 +320,7 @@ input[type="range"] {
 /* ---------- Cards ---------- */
 
 .card {
+  min-width: 0;
   border-radius: 1rem;
   border: 1px solid var(--border-hairline);
   background-color: var(--bg-surface);
