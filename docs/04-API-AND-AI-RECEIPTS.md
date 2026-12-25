@@ -38,7 +38,7 @@ Semua endpoint menggunakan JSON dan dilindungi *signed HttpOnly session cookie* 
 | **Resit AI** | `POST /api/receipts/extract` | Muat naik multipart ke R2, jalankan Workers AI OCR, dan pulangkan draf JSON *pre-fill*. |
 | | `GET /api/receipts/:id/file` | Alirkan fail resit dari R2. Jika resit dipautkan kepada transaksi, akses ikut pemilik/perkongsian profil semasa; jika belum dipautkan, hanya pemuat naik. |
 | | `DELETE /api/receipts/:id` | Padam resit (R2 + rekod DB) oleh pemilik profil atau pemuat naik jika belum dipautkan; ditulis ke audit log. |
-| **Zakat** | `GET /api/zakat/summary` | Ringkasan anggaran zakat tahunan bagi semua pegangan Kelas A mengikut `user_settings`. |
+| **Zakat** | `GET /api/zakat/summary` | Ringkasan anggaran zakat tahunan bagi semua pegangan Kelas A yang boleh diakses (milik + dikongsi) mengikut `user_settings`; setiap item membawa `profileId` untuk skop profil di klien. |
 | **Sistem** | `GET /api/health` | Semakan kesihatan awam (`ok`, `service`). |
 | | `GET /api/system/version` | *Advisory version endpoint*: `currentVersion`, `latestVersion`, `releaseUrl`, `updateAvailable` (cache KV 6 jam). |
 

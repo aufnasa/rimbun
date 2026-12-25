@@ -44,6 +44,8 @@ export interface AppContextValue {
   sharedProfiles: ProfileData[];
   allProfiles: ProfileData[];
   zakat: ZakatSummaryResponse | null;
+  activeScope: string;
+  visibleProfiles: ProfileData[];
   settings: UserSettings;
   theme: Theme;
   language: Lang;

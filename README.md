@@ -14,19 +14,23 @@
 
 *Enam skrin utama reka bentuk baharu dengan data demo sintetik: Ringkasan, Lejar, Butiran Lejar, Unjuran, Zakat dan Keluarga — mod cerah, Bahasa Melayu.*
 
+![Menu avatar dan bottom sheet Tukar profil](docs/assets/avatar-menu-profile-sheet.png)
+
+*Menu avatar dengan penukar profil; pilihan dipaparkan dalam bottom sheet dan digunakan pada Ringkasan, Lejar, Unjuran serta Zakat.*
+
 ## Ciri Utama
 
 - **BMB 12 bulan mengikut tahun kewangan dana** — setiap dana menggunakan tetingkap FY sendiri; caruman pada 1hb menaikkan BMB bulan semasa, caruman selepas 1hb bermula bulan berikutnya, pengeluaran menurunkan BMB bulan semasa, dan baki akhir tahun di bawah RM1.00 menghasilkan dividen RM0.00.
 - **Enam dana harga tetap** — ASB, ASB2, ASB3 Didik, ASM, ASM2 Wawasan dan ASM3, dengan kelas zakat A (kasar) atau B (bersih); kadar dividen dan sasaran caruman bulanan boleh disunting pada setiap lejar.
 - **Pengkreditan dividen manual** — Rimbun tidak menyiarkan dividen secara automatik; pengguna merekod `DIVIDEND_REINVEST` pada tarikh kredit supaya BMB tahun kewangan berikutnya dikira dengan betul.
 - **Sijil ASBF** — rekod nilai sijil, tarikh mula dan kelas zakat; anggaran dividen ASBF dikira berdasarkan bulan aktif dalam tahun kewangan.
-- **Zakat tahunan Kelas A** — gabungan pegangan tunai Kelas A dan ASBF; nisab, kadar, kaedah (`HARTA` / `MUSTAGHALLAT`) dan haul 354 hari diambil kira; pegangan Kelas B dikecualikan. Zakat Kelas A tidak ditolak secara automatik daripada baki atau unjuran.
+- **Zakat tahunan Kelas A** — gabungan pegangan tunai Kelas A dan ASBF mengikut profil aktif; nisab, kadar, kaedah (`HARTA` / `MUSTAGHALLAT`) dan haul 354 hari diambil kira; pegangan Kelas B dikecualikan. Zakat Kelas A tidak ditolak secara automatik daripada baki atau unjuran.
 - **Unjuran 1–100 tahun** — simulasi di pihak klien dengan baki permulaan, caruman bulanan, peraturan caruman 1hb, kadar dividen, Kelas A/B dan pilihan labur semula dividen; output carta, jadual tahun-demi-tahun dan eksport CSV.
 - **Resit AI** — muat naik atau tangkap imej/PDF resit; fail dipadatkan dan disimpan dalam R2, Workers AI mengembalikan draf pre-fill untuk disemak, dan borang manual digunakan jika AI tidak tersedia.
-- **Profil & perkongsian** — profil sendiri, sub-profil anak, **akaun utama keluarga** (emel + kata laluan ditetapkan pada log masuk pertama), kongsi `VIEW_ONLY` melalui emel dan batal kongsi; API menguatkuasakan akses baca sahaja.
+- **Profil & perkongsian** — profil sendiri, sub-profil anak, **akaun utama keluarga** (emel + kata laluan ditetapkan pada log masuk pertama), kongsi `VIEW_ONLY` melalui emel dan batal kongsi; API menguatkuasakan akses baca sahaja. **Penukar profil** berada dalam menu avatar (Profil aktif → Tukar profil → bottom sheet); profil yang dipilih menentukan data pada **Ringkasan, Lejar, Unjuran dan Zakat**, dan "Semua profil" menggabungkan semua profil yang boleh diakses (milik + dikongsi).
 - **Kawalan akses & audit** — akaun ADMIN pertama dicipta melalui halaman persediaan awal; selepas itu ADMIN menambah akaun utama keluarga melalui **Keluarga** dan pengguna menetapkan kata laluan pada log masuk pertama. Pautan jemputan 24 jam masih disokong oleh API untuk keserasian. Tindakan penting direkodkan dalam log audit.
 - **PWA & tema** — manifest dan service worker dengan cache shell serta sepanduk kemas kini (tiada *silent reload*), tema gelap/cerah, **Bahasa Melayu / English** dan nombor tabular.
-- **Antara muka baharu (FigCraft 2026)** — 18 skrin mudah alih baharu dengan navigasi bawah, helaian bawah (*sheet*), token warna Figtree, mod cerah/gelap dan susun atur lajur berpusat yang responsif untuk telefon dan tablet. Kod berada di `apps/web/src/v2/`.
+- **Antara muka baharu (FigCraft 2026)** — 20 keadaan skrin mudah alih baharu dengan navigasi bawah, menu avatar dan bottom sheet profil, helaian bawah lain, token warna Figtree, mod cerah/gelap dan susun atur lajur berpusat yang responsif untuk telefon dan tablet. Kod berada di `apps/web/src/v2/`.
 - **Ikon & favicon** — `favicon.ico`/SVG/PNG, `apple-touch-icon` dan ikon PWA 192/512/maskable dijana daripada satu mark tunas emas yang selaras dengan header; semuanya dijana semula dengan `pnpm icons`.
 
 ## Enjin Kewangan
@@ -75,7 +79,7 @@ Dividen ASBF dikira daripada nilai sijil mengikut bilangan bulan aktif dalam tah
 
 - Julat 1–100 tahun dengan pintasan tempoh, carta simpanan berlapis, jadual tahun-demi-tahun dan eksport CSV.
 - Parameter: baki permulaan, caruman bulanan, peraturan 1hb, kadar dividen, Kelas A/B, dan sama ada 100% dividen dilabur semula atau dikeluarkan.
-- Skop unjuran ialah semua profil milik pengguna atau satu profil; **unjuran per-lejar belum dilaksanakan**.
+- Skop unjuran mengikut profil aktif: semua profil yang boleh diakses (milik + dikongsi) atau satu profil; **unjuran per-lejar belum dilaksanakan**.
 - Zakat Kelas A tidak ditolak secara automatik dalam unjuran. Kelas B menggunakan kadar dividen bersih.
 
 Butiran penuh, contoh pengiraan dan kes tepi: [`docs/02-FINANCE-ENGINE.md`](docs/02-FINANCE-ENGINE.md).

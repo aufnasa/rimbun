@@ -9,29 +9,16 @@ import {
 } from "@tabler/icons-react";
 import { useApp } from "../context";
 import { useI18n, formatLongDate, greetingForNow, fundCodeText } from "../i18n";
-import { HoldingRow, ProfileChips } from "../components";
+import { HoldingRow } from "../components";
 import { formatRm } from "../../lib/format";
 import type { LedgerSummary } from "../../lib/types";
 
 import "./ledger.css";
 export function HomeScreen() {
-  const { user, profiles, sharedProfiles, zakat, navigate, scope, setScope } = useApp();
+  const { user, profiles, zakat, navigate, activeScope, visibleProfiles } = useApp();
   const { t, lang } = useI18n();
   const [hideAmounts, setHideAmounts] = useState(false);
 
-  const allProfiles = useMemo(
-    () => [...profiles, ...sharedProfiles],
-    [profiles, sharedProfiles],
-  );
-
-  const activeScope =
-    scope === "ALL_OWNED" || allProfiles.some((profile) => profile.id === scope)
-      ? scope
-      : "ALL_OWNED";
-  const visibleProfiles =
-    activeScope === "ALL_OWNED"
-      ? profiles
-      : allProfiles.filter((profile) => profile.id === activeScope);
   const isSharedScope =
     activeScope !== "ALL_OWNED" &&
     visibleProfiles.some((profile) => profile.permission === "VIEW_ONLY");
@@ -53,17 +40,6 @@ export function HomeScreen() {
     return rows.sort((a, b) => b.ledger.currentBalanceRm - a.ledger.currentBalanceRm);
   }, [visibleProfiles]);
 
-  const shortName = (name: string) => name.trim().split(/\s+/)[0] || name;
-  const chips = [
-    { id: "ALL_OWNED", label: t("Semua") },
-    ...profiles.map((profile) => ({ id: profile.id, label: shortName(profile.name) })),
-    ...sharedProfiles.map((profile) => ({
-      id: profile.id,
-      label: shortName(profile.name),
-      shared: true,
-    })),
-  ];
-
   const money = (value: number, digits = 2) =>
     hideAmounts ? `RM${"•".repeat(6)}` : formatRm(value, digits);
 
@@ -77,9 +53,6 @@ export function HomeScreen() {
           {greetingForNow(lang)}, {firstName}
         </h1>
         <p className="home-date">{formatLongDate(new Date(), lang)}</p>
-        <div className="home-chips">
-          <ProfileChips options={chips} value={activeScope} onChange={setScope} />
-        </div>
       </div>
 
       <div className="rule" />
@@ -117,9 +90,7 @@ export function HomeScreen() {
           <div className="home-stat home-stat--second">
             <div className="home-stat__label">{t("Zakat Kelas A")}</div>
             <div className="home-stat__value">
-              {activeScope === "ALL_OWNED"
-                ? money(zakat?.summary.totalZakatPayableRm ?? 0)
-                : "—"}
+              {money(zakat?.summary.totalZakatPayableRm ?? 0)}
             </div>
           </div>
         </div>

@@ -17,9 +17,11 @@ import {
   IconHome,
   IconInfoCircle,
   IconLock,
+  IconLogout,
   IconPlus,
   IconSettings,
   IconTrendingUp,
+  IconUserCircle,
   IconUsers,
   IconX,
 } from "@tabler/icons-react";
@@ -27,6 +29,7 @@ import { useApp } from "./context";
 import { useI18n } from "./i18n";
 import { formatMoneyInput, parseMoneyInput } from "../lib/format";
 import { formatShortDate } from "./i18n";
+import { profileFirstName, profileInitial, totalLedgerCount } from "./scope";
 
 /* ---------- Brand ---------- */
 
@@ -69,10 +72,24 @@ export function getInitials(name: string): string {
 /* ---------- Shell ---------- */
 
 export function TopBar() {
-  const { user, navigate } = useApp();
+  const {
+    user,
+    navigate,
+    logout,
+    allProfiles,
+    activeScope,
+    setScope,
+    route,
+  } = useApp();
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+
+  // Navigating away closes transient account surfaces (also covers browser Back).
+  useEffect(() => {
+    setMenuOpen(false);
+    setProfileSheetOpen(false);
+  }, [route]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -82,6 +99,50 @@ export function TopBar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
+
+  const activeProfile =
+    activeScope === "ALL_OWNED"
+      ? null
+      : allProfiles.find((profile) => profile.id === activeScope) ?? null;
+  const profileLabel = activeProfile ? profileFirstName(activeProfile.name) : t("Semua profil");
+  const profileMeta = activeProfile
+    ? activeProfile.permission === "VIEW_ONLY"
+      ? `${t("Dikongsi")} · ${t("{count} lejar", { count: activeProfile.ledgers.length })}`
+      : `${t(activeProfile.type === "SELF" ? "Akaun utama" : "Sub-profil")} · ${t("{count} lejar", {
+          count: activeProfile.ledgers.length,
+        })}`
+    : `${t("{count} profil", { count: allProfiles.length + 1 })} · ${t("{count} lejar", {
+        count: totalLedgerCount(allProfiles),
+      })}`;
+
+  const profileOptions = [
+    {
+      id: "ALL_OWNED",
+      label: t("Semua profil"),
+      meta: t("Gabungan semua profil"),
+      shared: false,
+      all: true,
+      initial: "",
+    },
+    ...allProfiles.map((profile) => ({
+      id: profile.id,
+      label: profileFirstName(profile.name),
+      meta:
+        profile.permission === "VIEW_ONLY"
+          ? `${t("Dikongsi")} · ${t("{count} lejar", { count: profile.ledgers.length })}`
+          : `${t(profile.type === "SELF" ? "Akaun utama" : "Sub-profil")} · ${t("{count} lejar", {
+              count: profile.ledgers.length,
+            })}`,
+      shared: profile.permission === "VIEW_ONLY",
+      all: false,
+      initial: profileInitial(profile.name),
+    })),
+  ];
+
+  const openProfileSheet = () => {
+    setMenuOpen(false);
+    setProfileSheetOpen(true);
+  };
 
   return (
     <>
@@ -115,22 +176,47 @@ export function TopBar() {
               aria-label={t("Tutup menu akaun")}
               onClick={() => setMenuOpen(false)}
             />
-            <div
-              className="avatar-menu"
-              role="menu"
-              aria-label={t("Menu akaun")}
-              ref={menuRef}
-            >
+            <div className="avatar-menu" role="menu" aria-label={t("Menu akaun")}>
               <div className="avatar-menu__head">
                 <span className="avatar-menu__avatar" aria-hidden="true">
                   {getInitials(user.displayName)}
                 </span>
-                <div style={{ minWidth: 0 }}>
+                <div className="avatar-menu__account">
                   <div className="avatar-menu__name">{user.displayName}</div>
                   <div className="avatar-menu__email">{user.email}</div>
                 </div>
               </div>
               <div className="avatar-menu__divider" />
+
+              <div className="avatar-menu__section-label">{t("Profil aktif")}</div>
+              <button
+                type="button"
+                role="menuitem"
+                className="avatar-menu__profile"
+                aria-haspopup="dialog"
+                onClick={openProfileSheet}
+              >
+                <span className="avatar-menu__profile-icon" aria-hidden="true">
+                  {activeProfile ? (
+                    profileInitial(activeProfile.name)
+                  ) : (
+                    <IconUserCircle size={22} stroke={1.7} />
+                  )}
+                </span>
+                <span className="avatar-menu__profile-text">
+                  <span className="avatar-menu__profile-label">{profileLabel}</span>
+                  <span className="avatar-menu__profile-meta">{profileMeta}</span>
+                </span>
+                <span className="avatar-menu__profile-action">{t("Tukar")}</span>
+                <IconChevronRight
+                  size={20}
+                  stroke={1.5}
+                  className="avatar-menu__profile-chevron"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div className="avatar-menu__section-label">{t("Akaun")}</div>
               <button
                 type="button"
                 role="menuitem"
@@ -140,11 +226,14 @@ export function TopBar() {
                   navigate({ name: "family" });
                 }}
               >
-                <IconUsers size={20} stroke={1.7} aria-hidden="true" />
-                <span>{t("Keluarga")}</span>
+                <IconUsers size={24} stroke={1.6} aria-hidden="true" />
+                <span className="avatar-menu__item-text">
+                  <span className="avatar-menu__item-label">{t("Keluarga")}</span>
+                  <span className="avatar-menu__item-meta">{t("Ahli keluarga & akses")}</span>
+                </span>
                 <IconChevronRight
                   size={20}
-                  stroke={1.7}
+                  stroke={1.5}
                   className="avatar-menu__chevron"
                   aria-hidden="true"
                 />
@@ -158,19 +247,90 @@ export function TopBar() {
                   navigate({ name: "settings" });
                 }}
               >
-                <IconSettings size={20} stroke={1.7} aria-hidden="true" />
-                <span>{t("Tetapan")}</span>
+                <IconSettings size={24} stroke={1.6} aria-hidden="true" />
+                <span className="avatar-menu__item-text">
+                  <span className="avatar-menu__item-label">{t("Tetapan")}</span>
+                  <span className="avatar-menu__item-meta">{t("Bahasa, tema & akaun")}</span>
+                </span>
                 <IconChevronRight
                   size={20}
-                  stroke={1.7}
+                  stroke={1.5}
                   className="avatar-menu__chevron"
                   aria-hidden="true"
                 />
+              </button>
+
+              <div className="avatar-menu__divider avatar-menu__divider--logout" />
+              <button
+                type="button"
+                role="menuitem"
+                className="avatar-menu__item avatar-menu__item--logout"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void logout();
+                }}
+              >
+                <IconLogout size={24} stroke={1.6} aria-hidden="true" />
+                <span className="avatar-menu__item-label">{t("Log keluar")}</span>
               </button>
             </div>
           </>,
           document.body,
         )}
+
+      <Sheet
+        open={profileSheetOpen}
+        onClose={() => setProfileSheetOpen(false)}
+        title={t("Tukar profil")}
+        description={t("Data pada Ringkasan, Lejar, Unjuran dan Zakat akan mengikut profil ini.")}
+        className="profile-sheet"
+      >
+        <div className="profile-options" role="radiogroup" aria-label={t("Pilih profil")}>
+          {profileOptions.map((option) => {
+            const selected = activeScope === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`profile-option${selected ? " profile-option--selected" : ""}`}
+                onClick={() => {
+                  setScope(option.id);
+                  setProfileSheetOpen(false);
+                }}
+              >
+                <span className="profile-option__avatar" aria-hidden="true">
+                  {option.all ? (
+                    <IconUsers size={22} stroke={1.7} />
+                  ) : (
+                    option.initial
+                  )}
+                </span>
+                <span className="profile-option__text">
+                  <span className="profile-option__label">{option.label}</span>
+                  <span className="profile-option__meta">{option.meta}</span>
+                </span>
+                {selected ? (
+                  <IconCheck
+                    size={26}
+                    stroke={1.8}
+                    className="profile-option__check"
+                    aria-hidden="true"
+                  />
+                ) : option.shared ? (
+                  <IconLock
+                    size={16}
+                    stroke={1.8}
+                    className="profile-option__lock"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </Sheet>
     </>
   );
 }
@@ -862,32 +1022,4 @@ export function HoldingRow({
   }
 
   return <div className="holding-row">{content}</div>;
-}
-
-export function ProfileChips({
-  options,
-  value,
-  onChange,
-}: {
-  options: { id: string; label: string; shared?: boolean }[];
-  value: string;
-  onChange: (id: string) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="profile-chips" role="group" aria-label={t("Pilih profil")}>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          className="chip"
-          aria-pressed={value === option.id}
-          onClick={() => onChange(option.id)}
-        >
-          {option.shared && <span className="chip__lock" aria-hidden="true"><IconLock size={12} stroke={1.9} /></span>}
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
 }

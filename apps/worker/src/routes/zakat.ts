@@ -135,16 +135,17 @@ zakatRoutes.get("/summary", async (c) => {
       : settings.zakatMethod;
 
   const ledgersRes = await c.env.DB.prepare(
-    `SELECT l.id, l.profile_id, p.name as profile_name, l.fund_code, f.name as fund_name,
+    `SELECT DISTINCT l.id, l.profile_id, p.name as profile_name, l.fund_code, f.name as fund_name,
             f.fy_end_month, f.fy_end_day, f.default_dividend_rate,
             l.zakat_class, l.custom_dividend_rate, l.monthly_target_rm
      FROM ledgers l
      JOIN profiles p ON p.id = l.profile_id
      JOIN fund_catalog f ON f.code = l.fund_code
      WHERE p.owner_user_id = ?
+        OR p.id IN (SELECT ps.profile_id FROM profile_shares ps WHERE ps.shared_with_user_id = ?)
      ORDER BY p.type ASC, p.name ASC, l.fund_code ASC`,
   )
-    .bind(user.id)
+    .bind(user.id, user.id)
     .all<{
       id: string;
       profile_id: string;
@@ -189,16 +190,17 @@ zakatRoutes.get("/summary", async (c) => {
   }
 
   const certsRes = await c.env.DB.prepare(
-    `SELECT c.id, c.profile_id, p.name as profile_name, c.fund_code, c.label,
+    `SELECT DISTINCT c.id, c.profile_id, p.name as profile_name, c.fund_code, c.label,
             c.certificate_value_rm, c.start_date, c.zakat_class, c.custom_dividend_rate,
             f.fy_end_month, f.fy_end_day, f.default_dividend_rate
      FROM financing_certificates c
      JOIN profiles p ON p.id = c.profile_id
      JOIN fund_catalog f ON f.code = c.fund_code
-     WHERE p.owner_user_id = ? AND c.is_active = 1
+     WHERE (p.owner_user_id = ? OR p.id IN (SELECT ps.profile_id FROM profile_shares ps WHERE ps.shared_with_user_id = ?))
+       AND c.is_active = 1
      ORDER BY p.name ASC, c.label ASC`,
   )
-    .bind(user.id)
+    .bind(user.id, user.id)
     .all<{
       id: string;
       profile_id: string;

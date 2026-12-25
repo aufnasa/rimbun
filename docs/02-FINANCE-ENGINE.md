@@ -52,6 +52,7 @@ Di mana $\text{BMB}_m$ ialah Baki Minimum Bulanan bagi bulan ke-$m$ dalam kitara
 ## 4. Kalkulator & Ringkasan Zakat Tahunan (`src/zakat.ts`)
 
 - Hanya mengira pegangan **Kelas A** (lejar Kelas B ditandakan sebagai *Zakat Dividen Ditolak Automatik*).
+- **Skop profil:** Ringkasan Zakat mengikut profil aktif daripada menu avatar; `Semua profil` menggabungkan pegangan milik dan dikongsi. Bagi skop satu profil, klien mengira semula ringkasan daripada item profil tersebut menggunakan enjin yang sama.
 - Nilai **Nisab Negeri** (contoh *default* LZS Jul–Dis 2026: **RM38,748**) dan **Kadar Zakat** (2.5% Hijri / 2.577% Masihi) boleh diubah dalam `user_settings`.
 
 | Jenis Pegangan (Kelas A) | Kaedah | Formula | Syarat Kelayakan |
@@ -67,6 +68,6 @@ Di mana $\text{BMB}_m$ ialah Baki Minimum Bulanan bagi bulan ke-$m$ dalam kitara
 ## 5. Enjin Unjuran Fleksibel 1–100 Tahun (`src/projection.ts`)
 
 - **Julat:** 1 hingga 100 tahun (*slider*, input angka, dan pintasan `5T`, `10T`, `15T`, `20T`, `30T`, `40T`, `50T`, `100T`).
-- **Skop:** Semua profil milik pengguna, atau satu profil milik/kongsi (nilai baki awal diisi automatik daripada skop). Unjuran per-lejar belum ada dalam UI.
+- **Skop:** Mengikut profil aktif daripada menu avatar — semua profil yang boleh diakses (milik + kongsi) atau satu profil milik/kongsi (nilai baki awal diisi automatik daripada skop). Unjuran per-lejar belum ada dalam UI.
 - **Parameter *What-If*:** Baki semasa, caruman bulanan, tarikh caruman (1hb vs selepas 1hb), kadar dividen, Kelas A/B, dan mod kompaun (100% labur semula vs keluarkan dividen).
 - **Output:** Data siri untuk *Stacked Area Chart* (**Modal Dicarum** vs **Dividen Terkumpul**) serta jadual tahun-demi-tahun boleh eksport ke CSV.

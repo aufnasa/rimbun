@@ -12,6 +12,11 @@ import { DeviceChrome } from "./DeviceChrome";
 import { BottomNav, TopBar } from "./components";
 import { I18nProvider, makeTranslator, type Lang } from "./i18n";
 import {
+  resolveActiveScope,
+  visibleProfilesForScope,
+  zakatForScope,
+} from "./scope";
+import {
   ChangePasswordScreen,
   InviteScreen,
   LoginScreen,
@@ -31,6 +36,7 @@ import { FamilyFormScreen } from "./screens/FamilyForm";
 
 const THEME_KEY = "rimbun-theme-v2";
 const LANGUAGE_KEY = "rimbun-language";
+const scopeStorageKey = (userId: string) => `rimbun-profile-scope:${userId}`;
 const TAB_ROUTES = new Set(["home", "ledgers", "projection", "zakat"]);
 
 function readTheme(): Theme {
@@ -252,8 +258,24 @@ function Workspace({
     DEFAULT_SETTINGS(theme, language),
   );
   const [stack, setStack] = useState<Route[]>(() => initialRouteStack(user.id));
-  const [scope, setScope] = useState("ALL_OWNED");
-  const scopeInitialized = useRef(false);
+  const [scope, setScopeState] = useState(() => {
+    try {
+      return localStorage.getItem(scopeStorageKey(user.id)) || "ALL_OWNED";
+    } catch {
+      return "ALL_OWNED";
+    }
+  });
+  const setScope = useCallback(
+    (next: string) => {
+      setScopeState(next);
+      try {
+        localStorage.setItem(scopeStorageKey(user.id), next);
+      } catch {
+        // Storage can be unavailable in private browsing; the in-memory scope still works.
+      }
+    },
+    [user.id],
+  );
   const [toastMessage, setToastMessage] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
   const stackRef = useRef<Route[]>(stack);
@@ -269,13 +291,6 @@ function Workspace({
     setSharedProfiles(profilesRes.sharedProfiles);
     setZakat(zakatRes);
     setSettings(settingsRes.settings);
-    if (!scopeInitialized.current) {
-      scopeInitialized.current = true;
-      const hasOwnedLedgers = profilesRes.profiles.some((profile) => profile.ledgers.length > 0);
-      if (!hasOwnedLedgers && profilesRes.sharedProfiles.length > 0) {
-        setScope(profilesRes.sharedProfiles[0].id);
-      }
-    }
     if (settingsRes.settings.language) {
       applyLanguage(settingsRes.settings.language);
     }
@@ -393,13 +408,29 @@ function Workspace({
     [applyLanguage],
   );
 
+  const allProfiles = useMemo(
+    () => [...profiles, ...sharedProfiles],
+    [profiles, sharedProfiles],
+  );
+  const activeScope = resolveActiveScope(scope, allProfiles);
+  const visibleProfiles = useMemo(
+    () => visibleProfilesForScope(activeScope, profiles, sharedProfiles),
+    [activeScope, profiles, sharedProfiles],
+  );
+  const scopedZakat = useMemo(
+    () => zakatForScope(zakat, activeScope),
+    [zakat, activeScope],
+  );
+
   const contextValue = useMemo<AppContextValue>(
     () => ({
       user,
       profiles,
       sharedProfiles,
-      allProfiles: [...profiles, ...sharedProfiles],
-      zakat,
+      allProfiles,
+      zakat: scopedZakat,
+      activeScope,
+      visibleProfiles,
       settings,
       theme,
       language,
@@ -419,7 +450,10 @@ function Workspace({
       user,
       profiles,
       sharedProfiles,
-      zakat,
+      allProfiles,
+      scopedZakat,
+      activeScope,
+      visibleProfiles,
       settings,
       theme,
       language,

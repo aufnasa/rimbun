@@ -175,13 +175,13 @@ function ProjectionChart({
 }
 
 export function ProjectionScreen() {
-  const { profiles } = useApp();
+  const { visibleProfiles } = useApp();
   const { t } = useI18n();
 
-  /* Defaults mirror the FigCraft screen: owned-profiles cash total, RM500/month, 6%, 20 years. */
+  /* Defaults mirror the FigCraft screen: active-profile cash total, RM500/month, 6%, 20 years. */
   const initialBalanceRm = useMemo(
-    () => profiles.reduce((sum, profile) => sum + profile.totalCashBalanceRm, 0),
-    [profiles],
+    () => visibleProfiles.reduce((sum, profile) => sum + profile.totalCashBalanceRm, 0),
+    [visibleProfiles],
   );
 
   const [monthly, setMonthly] = useState(DEFAULT_MONTHLY);

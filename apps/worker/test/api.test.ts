@@ -1438,6 +1438,21 @@ describe("Rimbun Worker API integration", () => {
     });
     expect(shareRes.status).toBe(201);
 
+    // Zakat is profile-scoped app-wide: a shared profile's holdings appear for the viewer.
+    const spouseZakatRes = await req("/api/zakat/summary", { cookie: spouseCookie });
+    expect(spouseZakatRes.status).toBe(200);
+    const spouseZakat = await spouseZakatRes.json<{
+      items: Array<{ profileId: string; kind: string }>;
+    }>();
+    expect(spouseZakat.items.some((item) => item.profileId === profile.id)).toBe(true);
+
+    const outsiderZakatRes = await req("/api/zakat/summary", { cookie: outsiderCookie });
+    expect(outsiderZakatRes.status).toBe(200);
+    const outsiderZakat = await outsiderZakatRes.json<{
+      items: Array<{ profileId: string }>;
+    }>();
+    expect(outsiderZakat.items.some((item) => item.profileId === profile.id)).toBe(false);
+
     // VIEW_ONLY share -> 403.
     const spousePatch = await req(`/api/ledgers/${asbLedger.id}/transactions/${asbTxn.id}`, {
       method: "PATCH",

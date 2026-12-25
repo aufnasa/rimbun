@@ -19,12 +19,8 @@
   color: var(--text-muted);
 }
 
-.home-chips {
-  margin-top: 10px;
-}
-
 .home-lead + .rule {
-  margin-top: 14.5px;
+  margin-top: 24.5px;
   height: 0.5px;
 }
 
@@ -63,7 +59,7 @@
 }
 
 .home-dividend {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4.5px;
   width: 208px;
@@ -190,12 +186,8 @@
   line-height: 22px;
 }
 
-.lejar-chips {
-  margin-top: 7px;
-}
-
 .lejar-rule {
-  margin-top: 11.5px;
+  margin-top: 18.5px;
   height: 0.5px;
 }
 

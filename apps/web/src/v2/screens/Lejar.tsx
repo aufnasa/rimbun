@@ -1,44 +1,21 @@
-import { useMemo } from "react";
 import { IconPlus } from "@tabler/icons-react";
-import { HoldingRow, ProfileChips } from "../components";
+import { HoldingRow } from "../components";
 import { useApp } from "../context";
 import { useI18n, fundCodeText } from "../i18n";
 import { formatRm } from "../../lib/format";
 
 import "./ledger.css";
 export function LejarScreen() {
-  const { profiles, sharedProfiles, navigate, scope, setScope } = useApp();
+  const { navigate, activeScope, visibleProfiles } = useApp();
   const { t } = useI18n();
-
-  const allProfiles = useMemo(
-    () => [...profiles, ...sharedProfiles],
-    [profiles, sharedProfiles],
-  );
-  const activeScope =
-    scope === "ALL_OWNED" || allProfiles.some((profile) => profile.id === scope)
-      ? scope
-      : "ALL_OWNED";
-  const visibleProfiles =
-    activeScope === "ALL_OWNED"
-      ? profiles
-      : allProfiles.filter((profile) => profile.id === activeScope);
-  const isSharedScope = visibleProfiles.some((profile) => profile.permission === "VIEW_ONLY");
+  const isSharedScope =
+    activeScope !== "ALL_OWNED" &&
+    visibleProfiles.some((profile) => profile.permission === "VIEW_ONLY");
 
   const rows = visibleProfiles.flatMap((profile) =>
     profile.ledgers.map((ledger) => ({ ledger, profileName: profile.name })),
   );
   const totalCash = rows.reduce((sum, row) => sum + row.ledger.currentBalanceRm, 0);
-
-  const shortName = (name: string) => name.trim().split(/\s+/)[0] || name;
-  const chips = [
-    { id: "ALL_OWNED", label: t("Semua") },
-    ...profiles.map((profile) => ({ id: profile.id, label: shortName(profile.name) })),
-    ...sharedProfiles.map((profile) => ({
-      id: profile.id,
-      label: shortName(profile.name),
-      shared: true,
-    })),
-  ];
 
   return (
     <>
@@ -65,9 +42,6 @@ export function LejarScreen() {
               {t("Tambah")}
             </button>
           )}
-        </div>
-        <div className="lejar-chips">
-          <ProfileChips options={chips} value={activeScope} onChange={setScope} />
         </div>
       </div>
 
