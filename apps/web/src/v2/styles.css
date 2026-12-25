@@ -1076,6 +1076,7 @@ svg {
 }
 
 .nav-tab {
+  position: relative;
   display: flex;
   flex: 0 0 72px;
   width: 72px;
@@ -1101,6 +1102,18 @@ svg {
 .nav-tab[aria-current="page"] {
   color: var(--gold-text);
   font-weight: 600;
+}
+
+.nav-tab__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 24px;
+  height: 3px;
+  margin-inline: auto;
+  border-radius: 0 0 3px 3px;
+  background: var(--gold);
 }
 
 .nav-record {
@@ -1391,7 +1404,7 @@ svg {
   background: var(--bg-sheet);
   color: var(--text-primary);
   border-radius: 28px 28px 0 0;
-  animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 24px);
 }
 
@@ -1591,24 +1604,16 @@ svg {
   flex: 1 1 0;
 }
 
-@keyframes sheet-up {
-  from {
-    transform: translateY(24px);
-    opacity: 0.5;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
 /* ---------- Misc ---------- */
 
 .toast {
   position: fixed;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: calc(100px + max(env(safe-area-inset-bottom, 0px), 28px));
   z-index: 80;
+  width: fit-content;
+  margin-inline: auto;
   max-width: min(340px, calc(100vw - 40px));
   padding: 12px 16px;
   border: 1px solid var(--border-default);
@@ -1619,7 +1624,6 @@ svg {
   line-height: 18px;
   font-weight: 500;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
-  transform: translateX(-50%);
 }
 
 .spinner {
@@ -1643,10 +1647,6 @@ svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet {
-    animation: none;
-  }
-
   .btn,
   .avatar-menu__item,
   .switch,

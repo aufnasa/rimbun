@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { api } from "../lib/api";
 import type {
   AuthUser,
@@ -157,16 +158,21 @@ export function App() {
   }
 
   let content: ReactNode;
+  let authScreenKey: string | null = null;
 
   if (inviteToken && !user) {
+    authScreenKey = "invite";
     content = (
       <InviteScreen token={inviteToken} onSuccess={handleAuthSuccess} />
     );
   } else if (needsSetup) {
+    authScreenKey = "setup";
     content = <SetupScreen onComplete={handleAuthSuccess} />;
   } else if (!user) {
+    authScreenKey = "login";
     content = <LoginScreen onSuccess={handleAuthSuccess} />;
   } else if (user.mustChangePassword) {
+    authScreenKey = "change-password";
     content = (
       <ChangePasswordScreen
         user={user}
@@ -190,7 +196,21 @@ export function App() {
 
   return (
     <I18nProvider lang={language}>
-      {content}
+      {authScreenKey ? (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={authScreenKey}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {content}
+          </motion.div>
+        </AnimatePresence>
+      ) : (
+        content
+      )}
       <DeviceChrome />
       <SwUpdateBanner />
     </I18nProvider>
@@ -546,14 +566,34 @@ function Workspace({
       <div className="app">
         <div className={`app-view ${showNav ? "app-view--tab" : "app-view--tabless"}`}>
           {showTopBar && <TopBar />}
-          {renderRoute()}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={JSON.stringify(route)}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              {renderRoute()}
+            </motion.div>
+          </AnimatePresence>
           {showNav && <BottomNav />}
         </div>
-        {toastMessage && (
-          <div className="toast" role="status">
-            {toastMessage}
-          </div>
-        )}
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              key={toastMessage}
+              className="toast"
+              role="status"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+            >
+              {toastMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </AppProvider>
   );

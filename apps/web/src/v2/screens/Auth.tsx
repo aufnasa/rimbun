@@ -46,7 +46,7 @@ export function LoginScreen({ onSuccess }: AuthSuccessProps) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sheet, setSheet] = useState<
-    | { mode: "new" | "ready"; email: string; displayName?: string }
+    | { mode: "new" | "reset" | "ready"; email: string; displayName?: string }
     | null
   >(null);
 
@@ -161,7 +161,7 @@ function AccountSheet({
   onClose,
   onSuccess,
 }: {
-  state: { mode: "new" | "ready"; email: string; displayName?: string } | null;
+  state: { mode: "new" | "reset" | "ready"; email: string; displayName?: string } | null;
   onClose: () => void;
   onSuccess: (user: AuthUser) => void;
 }) {
@@ -178,6 +178,8 @@ function AccountSheet({
   }, [state?.mode, state?.email]);
 
   const isNew = state?.mode === "new";
+  const isReset = state?.mode === "reset";
+  const needsPasswordSetup = isNew || isReset;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -186,14 +188,14 @@ function AccountSheet({
       setError(t("Kata laluan minimum 8 aksara."));
       return;
     }
-    if (isNew && password !== confirm) {
+    if (needsPasswordSetup && password !== confirm) {
       setError(t("Kata laluan tidak sepadan."));
       return;
     }
     setSaving(true);
     setError("");
     try {
-      if (isNew) {
+      if (needsPasswordSetup) {
         const result = await api.setupAccount({ email: state.email, password });
         onSuccess(result.user);
       } else {
@@ -203,7 +205,7 @@ function AccountSheet({
       onClose();
     } catch (err) {
       if (err instanceof ApiError) {
-        if (isNew && err.status === 409) {
+        if (needsPasswordSetup && err.status === 409) {
           setError(t("Akaun ini sudah aktif. Sila masukkan kata laluan anda."));
         } else {
           setError(err.message || t("Log masuk gagal."));
@@ -220,7 +222,13 @@ function AccountSheet({
     <Sheet
       open={state !== null}
       onClose={onClose}
-      title={isNew ? t("Tetapkan kata laluan") : t("Log masuk")}
+      title={
+        isNew
+          ? t("Tetapkan kata laluan")
+          : isReset
+            ? t("Tetapkan semula kata laluan")
+            : t("Log masuk")
+      }
       eyebrow={
         isNew ? (
           <span className="sheet-eyebrow">{t("Akaun baharu dikesan")}</span>
@@ -233,7 +241,9 @@ function AccountSheet({
           ? t(
               "Emel ini didaftarkan oleh pentadbir keluarga. Tetapkan kata laluan untuk aktifkan akaun.",
             )
-          : t("Masukkan kata laluan untuk akaun ini.")
+          : isReset
+            ? t("Akaun ini belum mempunyai kata laluan. Tetapkan kata laluan baharu untuk meneruskan.")
+            : t("Masukkan kata laluan untuk akaun ini.")
       }
       className="auth-sheet"
     >
@@ -252,7 +262,7 @@ function AccountSheet({
           </span>
           <span className="auth-identity__pill">
             <span className="pill pill--gold">
-              {isNew ? t("Akaun utama") : t("Akaun utama")}
+              {isNew ? t("Akaun baharu") : t("Akaun sedia ada")}
             </span>
           </span>
         </div>
@@ -269,16 +279,16 @@ function AccountSheet({
         />
         <TextField
           label={
-            isNew
+            needsPasswordSetup
               ? t("Kata laluan baharu (min. 8 aksara)")
               : t("Kata laluan")
           }
           type="password"
           value={password}
           onChange={setPassword}
-          autoComplete={isNew ? "new-password" : "current-password"}
+          autoComplete={needsPasswordSetup ? "new-password" : "current-password"}
         />
-        {isNew && (
+        {needsPasswordSetup && (
           <TextField
             label={t("Sahkan kata laluan")}
             type="password"
@@ -295,10 +305,10 @@ function AccountSheet({
         >
           {saving ? (
             t("Menyimpan...")
-          ) : isNew ? (
+          ) : needsPasswordSetup ? (
             <>
               <IconCheck size={18} stroke={1.8} aria-hidden="true" />
-              {t("Tetapkan & Log Masuk")}
+              {isReset ? t("Tetapkan semula & Log Masuk") : t("Tetapkan & Log Masuk")}
             </>
           ) : (
             t("Log masuk")

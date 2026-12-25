@@ -140,17 +140,26 @@ authRoutes.post("/lookup", async (c) => {
 
   const email = parsed.data.email.trim().toLowerCase();
   const row = await c.env.DB.prepare(
-    "SELECT display_name, is_active, is_pending FROM users WHERE email = ?",
+    "SELECT display_name, is_active, is_pending, password_hash FROM users WHERE email = ?",
   )
     .bind(email)
-    .first<{ display_name: string; is_active: number; is_pending: number }>();
+    .first<{
+      display_name: string;
+      is_active: number;
+      is_pending: number;
+      password_hash: string | null;
+    }>();
 
   if (!row || row.is_active !== 1) {
     return c.json({ state: "none" as const });
   }
 
+  const hasPassword = typeof row.password_hash === "string" && row.password_hash.trim() !== "";
+  const state =
+    row.is_pending === 1 ? ("new" as const) : hasPassword ? ("ready" as const) : ("reset" as const);
+
   return c.json({
-    state: row.is_pending === 1 ? ("new" as const) : ("ready" as const),
+    state,
     displayName: row.display_name,
   });
 });
@@ -165,7 +174,7 @@ authRoutes.post("/setup-account", async (c) => {
 
   const email = parsed.data.email.trim().toLowerCase();
   const row = await c.env.DB.prepare(
-    "SELECT id, email, display_name, role, is_active, is_pending FROM users WHERE email = ?",
+    "SELECT id, email, display_name, role, is_active, is_pending, password_hash FROM users WHERE email = ?",
   )
     .bind(email)
     .first<{
@@ -175,12 +184,15 @@ authRoutes.post("/setup-account", async (c) => {
       role: UserRole;
       is_active: number;
       is_pending: number;
+      password_hash: string | null;
     }>();
 
   if (!row || row.is_active !== 1) {
     return c.json({ error: "Akaun tidak dijumpai." }, 404);
   }
-  if (row.is_pending !== 1) {
+
+  const hasPassword = typeof row.password_hash === "string" && row.password_hash.trim() !== "";
+  if (row.is_pending !== 1 && hasPassword) {
     return c.json(
       { error: "Akaun ini telah pun disiapkan. Sila log masuk.", code: "ACCOUNT_ALREADY_SETUP" },
       409,
@@ -193,7 +205,8 @@ authRoutes.post("/setup-account", async (c) => {
       `UPDATE users
        SET password_hash = ?, is_pending = 0, must_change_password = 0,
            session_epoch = session_epoch + 1, updated_at = datetime('now')
-       WHERE id = ? AND is_pending = 1 AND is_active = 1`,
+       WHERE id = ? AND is_active = 1
+         AND (is_pending = 1 OR password_hash IS NULL OR TRIM(password_hash) = '')`,
     ).bind(passwordHash, row.id),
     // Self-heal the SELF profile and settings rows if they are missing.
     c.env.DB.prepare(
@@ -216,7 +229,9 @@ authRoutes.post("/setup-account", async (c) => {
     );
   }
 
-  await writeAuditLog(c.env.DB, row.id, "SETUP_ACCOUNT", row.id, { email: row.email });
+  await writeAuditLog(c.env.DB, row.id, row.is_pending === 1 ? "SETUP_ACCOUNT" : "RESET_PASSWORD", row.id, {
+    email: row.email,
+  });
   await issueSessionCookie(c, row.id);
 
   return c.json({
@@ -256,7 +271,7 @@ authRoutes.post("/login", async (c) => {
       id: string;
       email: string;
       display_name: string;
-      password_hash: string;
+      password_hash: string | null;
       role: UserRole;
       must_change_password: number;
       is_active: number;
@@ -268,8 +283,8 @@ authRoutes.post("/login", async (c) => {
     return c.json({ error: "Emel atau kata laluan tidak tepat." }, 401);
   }
 
-  // Pending family accounts have no usable password until setup-account is completed.
-  if (row.is_pending === 1) {
+  // Pending and legacy accounts with no usable password must set one first.
+  if (row.is_pending === 1 || !row.password_hash || row.password_hash.trim() === "") {
     return c.json(
       {
         error: "Akaun ini belum disiapkan. Sila tetapkan kata laluan anda terlebih dahulu.",

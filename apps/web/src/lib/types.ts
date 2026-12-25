@@ -140,7 +140,7 @@ export interface FamilyAccount {
 }
 
 export interface AuthLookupResponse {
-  state: "new" | "ready" | "none";
+  state: "new" | "reset" | "ready" | "none";
   displayName?: string;
 }
 

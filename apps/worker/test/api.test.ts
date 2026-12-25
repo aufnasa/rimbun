@@ -883,6 +883,49 @@ describe("Rimbun Worker API integration", () => {
     });
     expect(loginWithRepeatPassword.status).toBe(401);
 
+    // Existing active account with no password hash: lookup asks for a reset,
+    // login is refused, and setup-account sets the first password once.
+    await env.DB.prepare(
+      "INSERT INTO users (id, email, display_name, password_hash, role, must_change_password, is_active, is_pending) VALUES (?, ?, ?, '', 'USER', 0, 1, 0)",
+    )
+      .bind("legacy-hashless-user", "legacy@rimbun.local", "Legacy User")
+      .run();
+
+    const lookupReset = await req("/api/auth/lookup", {
+      method: "POST",
+      json: { email: "LEGACY@rimbun.local" },
+    });
+    expect(lookupReset.status).toBe(200);
+    expect(await lookupReset.json()).toEqual({ state: "reset", displayName: "Legacy User" });
+
+    const legacyLogin = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "legacy@rimbun.local", password: "SomePassword1!" },
+    });
+    expect(legacyLogin.status).toBe(409);
+    expect((await legacyLogin.json<{ code?: string }>()).code).toBe("PASSWORD_SETUP_REQUIRED");
+    expect(extractCookie(legacyLogin)).toBe("");
+
+    const resetPassword = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "legacy@rimbun.local", password: "LegacyPass123!" },
+    });
+    expect(resetPassword.status).toBe(200);
+    expect(extractCookie(resetPassword)).not.toBe("");
+
+    const resetAfterReset = await req("/api/auth/setup-account", {
+      method: "POST",
+      json: { email: "legacy@rimbun.local", password: "AnotherPass123!" },
+    });
+    expect(resetAfterReset.status).toBe(409);
+    expect((await resetAfterReset.json<{ code?: string }>()).code).toBe("ACCOUNT_ALREADY_SETUP");
+
+    const legacyLoginAfter = await req("/api/auth/login", {
+      method: "POST",
+      json: { email: "legacy@rimbun.local", password: "LegacyPass123!" },
+    });
+    expect(legacyLoginAfter.status).toBe(200);
+
     // Activated user can read their SELF profile and settings.
     const profilesRes = await req("/api/profiles", { cookie: userCookie });
     expect(profilesRes.status).toBe(200);

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import {
   IconArrowLeft,
   IconBook2,
@@ -167,16 +168,30 @@ export function TopBar() {
         </button>
       </header>
 
-      {menuOpen &&
-        createPortal(
-          <>
-            <button
-              type="button"
-              className="avatar-menu-scrim"
-              aria-label={t("Tutup menu akaun")}
-              onClick={() => setMenuOpen(false)}
-            />
-            <div className="avatar-menu" role="menu" aria-label={t("Menu akaun")}>
+      {createPortal(
+        <AnimatePresence>
+          {menuOpen && (
+            <>
+              <motion.button
+                type="button"
+                className="avatar-menu-scrim"
+                aria-label={t("Tutup menu akaun")}
+                onClick={() => setMenuOpen(false)}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+              />
+              <motion.div
+                className="avatar-menu"
+                role="menu"
+                aria-label={t("Menu akaun")}
+                style={{ transformOrigin: "top right" }}
+                initial={{ opacity: 0, scale: 0.96, y: -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+              >
               <div className="avatar-menu__head">
                 <span className="avatar-menu__avatar" aria-hidden="true">
                   {getInitials(user.displayName)}
@@ -273,10 +288,12 @@ export function TopBar() {
                 <IconLogout size={24} stroke={1.6} aria-hidden="true" />
                 <span className="avatar-menu__item-label">{t("Log keluar")}</span>
               </button>
-            </div>
-          </>,
-          document.body,
-        )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       <Sheet
         open={profileSheetOpen}
@@ -376,6 +393,14 @@ export function BottomNav() {
                 />
               </span>
               <span>{t(item.label)}</span>
+              {activeTab === item.id && (
+                <motion.span
+                  layoutId="nav-tab-indicator"
+                  className="nav-tab__indicator"
+                  aria-hidden="true"
+                  transition={{ type: "spring", stiffness: 520, damping: 42 }}
+                />
+              )}
             </button>
           );
         })}
@@ -410,6 +435,14 @@ export function BottomNav() {
                 />
               </span>
               <span>{t(item.label)}</span>
+              {activeTab === item.id && (
+                <motion.span
+                  layoutId="nav-tab-indicator"
+                  className="nav-tab__indicator"
+                  aria-hidden="true"
+                  transition={{ type: "spring", stiffness: 520, damping: 42 }}
+                />
+              )}
             </button>
           );
         })}
@@ -549,23 +582,31 @@ export function Sheet({
     };
   }, [open]);
 
-  if (!open) return null;
-
   return createPortal(
-    <div
-      className="sheet-scrim"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={sheetRef}
-        tabIndex={-1}
-        className={`sheet ${className}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="sheet-scrim"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.section
+            ref={sheetRef}
+            tabIndex={-1}
+            className={`sheet ${className}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9 }}
+          >
         <div className="sheet__handle" aria-hidden="true" />
         <div className={`sheet__head${eyebrow ? " sheet__head--eyebrow" : ""}`}>
           <div style={{ minWidth: 0 }}>
@@ -591,8 +632,10 @@ export function Sheet({
           )}
           {children}
         </div>
-      </section>
-    </div>,
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>,
     document.body,
   );
 }
