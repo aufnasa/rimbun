@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { api } from "../lib/api";
 import type {
@@ -10,30 +19,59 @@ import type {
 import { AppProvider, type AppContextValue, type Route, type Tab, type Theme } from "./context";
 import { SwUpdateBanner } from "./SwUpdate";
 import { DeviceChrome } from "./DeviceChrome";
-import { BottomNav, TopBar } from "./components";
+import { BottomNav, ScreenSpinner, TopBar } from "./components";
 import { I18nProvider, makeTranslator, type Lang } from "./i18n";
 import {
   resolveActiveScope,
   visibleProfilesForScope,
   zakatForScope,
 } from "./scope";
-import {
-  ChangePasswordScreen,
-  InviteScreen,
-  LoginScreen,
-  SetupScreen,
-} from "./screens/Auth";
-import { HomeScreen } from "./screens/Home";
-import { LejarScreen } from "./screens/Lejar";
-import { LedgerDetailScreen } from "./screens/LedgerDetail";
-import { RecordFormScreen } from "./screens/RecordForm";
-import { LedgerFormScreen } from "./screens/LedgerForm";
-import { ProjectionScreen } from "./screens/Projection";
-import { ZakatScreen } from "./screens/Zakat";
-import { ZakatSettingsScreen } from "./screens/ZakatSettings";
-import { SettingsScreen } from "./screens/Settings";
-import { FamilyScreen } from "./screens/Family";
-import { FamilyFormScreen } from "./screens/FamilyForm";
+// Screens load on demand so the first paint ships less JavaScript.
+const LoginScreen = lazy(() =>
+  import("./screens/Auth").then((module) => ({ default: module.LoginScreen })),
+);
+const SetupScreen = lazy(() =>
+  import("./screens/Auth").then((module) => ({ default: module.SetupScreen })),
+);
+const InviteScreen = lazy(() =>
+  import("./screens/Auth").then((module) => ({ default: module.InviteScreen })),
+);
+const ChangePasswordScreen = lazy(() =>
+  import("./screens/Auth").then((module) => ({ default: module.ChangePasswordScreen })),
+);
+const HomeScreen = lazy(() =>
+  import("./screens/Home").then((module) => ({ default: module.HomeScreen })),
+);
+const LejarScreen = lazy(() =>
+  import("./screens/Lejar").then((module) => ({ default: module.LejarScreen })),
+);
+const LedgerDetailScreen = lazy(() =>
+  import("./screens/LedgerDetail").then((module) => ({ default: module.LedgerDetailScreen })),
+);
+const RecordFormScreen = lazy(() =>
+  import("./screens/RecordForm").then((module) => ({ default: module.RecordFormScreen })),
+);
+const LedgerFormScreen = lazy(() =>
+  import("./screens/LedgerForm").then((module) => ({ default: module.LedgerFormScreen })),
+);
+const ProjectionScreen = lazy(() =>
+  import("./screens/Projection").then((module) => ({ default: module.ProjectionScreen })),
+);
+const ZakatScreen = lazy(() =>
+  import("./screens/Zakat").then((module) => ({ default: module.ZakatScreen })),
+);
+const ZakatSettingsScreen = lazy(() =>
+  import("./screens/ZakatSettings").then((module) => ({ default: module.ZakatSettingsScreen })),
+);
+const SettingsScreen = lazy(() =>
+  import("./screens/Settings").then((module) => ({ default: module.SettingsScreen })),
+);
+const FamilyScreen = lazy(() =>
+  import("./screens/Family").then((module) => ({ default: module.FamilyScreen })),
+);
+const FamilyFormScreen = lazy(() =>
+  import("./screens/FamilyForm").then((module) => ({ default: module.FamilyFormScreen })),
+);
 
 const THEME_KEY = "rimbun-theme-v2";
 const LANGUAGE_KEY = "rimbun-language";
@@ -205,7 +243,13 @@ export function App() {
             exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            {content}
+            <Suspense
+              fallback={
+                <BootScreen label={makeTranslator(language)("Memuatkan Rimbun...")} />
+              }
+            >
+              {content}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       ) : (
@@ -574,7 +618,7 @@ function Workspace({
               exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
               transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
             >
-              {renderRoute()}
+              <Suspense fallback={<ScreenSpinner />}>{renderRoute()}</Suspense>
             </motion.div>
           </AnimatePresence>
           {showNav && <BottomNav />}

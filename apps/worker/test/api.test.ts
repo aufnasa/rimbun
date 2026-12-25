@@ -118,10 +118,12 @@ describe("Rimbun Worker API integration", () => {
     const m2 = readFileSync(path.resolve("migrations/0002_invites.sql"), "utf8");
     const m3 = readFileSync(path.resolve("migrations/0003_session_epoch.sql"), "utf8");
     const m4 = readFileSync(path.resolve("migrations/0004_language_family_accounts.sql"), "utf8");
+    const m5 = readFileSync(path.resolve("migrations/0005_query_indexes.sql"), "utf8");
     sqlite.exec(m1);
     sqlite.exec(m2);
     sqlite.exec(m3);
     sqlite.exec(m4);
+    sqlite.exec(m5);
 
     const { bucket } = createR2Mock();
     aiShouldFail = false;
