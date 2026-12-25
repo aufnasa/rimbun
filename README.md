@@ -18,6 +18,12 @@
 
 *Menu avatar dengan penukar profil; pilihan dipaparkan dalam bottom sheet dan digunakan pada Ringkasan, Lejar, Unjuran serta Zakat.*
 
+### Gambar App Store
+
+![Enam skrin App Store Rimbun dalam Bahasa Melayu](docs/app-store/preview.png)
+
+*Set 6 panel App Store dalam Bahasa Melayu, direka dalam FigCraft pada 1320 × 2868. Eksport 6.9" dan 6.3" (PNG tanpa alpha) serta papan cerita ada di [`docs/app-store/`](docs/app-store/README.md).*
+
 ## Ciri Utama
 
 - **BMB 12 bulan mengikut tahun kewangan dana** — setiap dana menggunakan tetingkap FY sendiri; caruman pada 1hb menaikkan BMB bulan semasa, caruman selepas 1hb bermula bulan berikutnya, pengeluaran menurunkan BMB bulan semasa, dan baki akhir tahun di bawah RM1.00 menghasilkan dividen RM0.00.
