@@ -6,7 +6,7 @@ import { generateRandomToken, hashPassword, sha256Hex } from "../lib/crypto.js";
 
 const createUserSchema = z.object({
   email: z.string().email("Emel tidak sah"),
-  displayName: z.string().min(2).max(80),
+  displayName: z.string().trim().min(2).max(80),
   role: z.enum(["ADMIN", "USER"]).default("USER"),
   mode: z.enum(["TEMP_PASSWORD", "INVITE_LINK"]).default("TEMP_PASSWORD"),
   temporaryPassword: z.string().min(8).max(128).optional(),

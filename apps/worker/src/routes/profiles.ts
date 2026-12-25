@@ -11,22 +11,29 @@ import type { AppEnv } from "../types.js";
 import { getProfileAccess, requireAuth, writeAuditLog } from "../lib/auth.js";
 import { countActiveMonthsInFy, getCurrentFyEndYear, getTodayIsoMY } from "../lib/fiscal.js";
 
+function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+  );
+}
+
+const birthDateField = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tarikh wajib YYYY-MM-DD")
+  .refine(isCalendarDate, "Tarikh tidak sah");
+
 const createProfileSchema = z.object({
-  name: z.string().min(1, "Nama sub-profil diperlukan").max(80),
-  birthDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .nullable(),
+  name: z.string().trim().min(1, "Nama sub-profil diperlukan").max(80),
+  birthDate: birthDateField.optional().nullable(),
 });
 
 const patchProfileSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
-  birthDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .nullable(),
+  name: z.string().trim().min(1).max(80).optional(),
+  birthDate: birthDateField.optional().nullable(),
 });
 
 const shareSchema = z.object({

@@ -126,9 +126,13 @@ zakatRoutes.get("/summary", async (c) => {
   const methodOverride = c.req.query("method");
 
   const nisabRm =
-    Number.isFinite(nisabOverride) && nisabOverride >= 0 ? nisabOverride : settings.zakatNisabRm;
+    Number.isFinite(nisabOverride) && nisabOverride >= 0 && nisabOverride <= 10_000_000
+      ? nisabOverride
+      : settings.zakatNisabRm;
   const zakatRatePct =
-    Number.isFinite(rateOverride) && rateOverride > 0 ? rateOverride : settings.zakatRatePct;
+    Number.isFinite(rateOverride) && rateOverride > 0 && rateOverride <= 20
+      ? rateOverride
+      : settings.zakatRatePct;
   const method: ZakatMethod =
     methodOverride === "MUSTAGHALLAT" || methodOverride === "HARTA"
       ? methodOverride

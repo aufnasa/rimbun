@@ -29,7 +29,9 @@ app.onError((err, c) => {
 app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  c.header("Cross-Origin-Resource-Policy", "same-origin");
   c.header("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
   c.header(
     "Content-Security-Policy",
@@ -52,6 +54,23 @@ app.use("/api/*", async (c, next) => {
       if (originHost !== new URL(c.req.url).origin) {
         return c.json({ error: "Permintaan rentas asal tidak dibenarkan." }, 403);
       }
+    } else if (c.req.header("sec-fetch-site") === "cross-site") {
+      return c.json({ error: "Permintaan rentas asal tidak dibenarkan." }, 403);
+    }
+  }
+  await next();
+});
+
+// Cap request bodies: JSON routes are small; the receipt upload route allows one file up to 5MB.
+const MAX_JSON_BYTES = 128 * 1024;
+const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
+app.use("/api/*", async (c, next) => {
+  const lengthHeader = c.req.header("content-length");
+  if (lengthHeader) {
+    const length = Number(lengthHeader);
+    const limit = c.req.path === "/api/receipts/extract" ? MAX_UPLOAD_BYTES : MAX_JSON_BYTES;
+    if (!Number.isFinite(length) || length > limit) {
+      return c.json({ error: "Saiz permintaan melebihi had." }, 413);
     }
   }
   await next();

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../types.js";
 import { getProfileAccess, requireAuth, writeAuditLog } from "../lib/auth.js";
+import { checkRateLimit, recordRateLimitHit } from "../lib/rateLimit.js";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB hard cap (client compresses images <500KB)
 const ALLOWED_MIME_TYPES: Record<string, string> = {
@@ -12,6 +13,36 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
 
 const VALID_FUNDS = new Set(["ASB", "ASB2", "ASB3_DIDIK", "ASM", "ASM2_WAWASAN", "ASM3"]);
 const VALID_TXN_TYPES = new Set(["DEPOSIT", "WITHDRAWAL"]);
+const UPLOAD_MAX_PER_WINDOW = 30;
+
+/** Detect the real file type from magic bytes instead of trusting the client MIME type. */
+function detectMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length >= png.length && png.every((byte, index) => bytes[index] === byte)) {
+    return "image/png";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  const pdf = [0x25, 0x50, 0x44, 0x46, 0x2d];
+  if (bytes.length >= pdf.length && pdf.every((byte, index) => bytes[index] === byte)) {
+    return "application/pdf";
+  }
+  return null;
+}
 
 const RECEIPT_OCR_PROMPT = `Extract investment receipt data from this image and respond with STRICT JSON ONLY (no markdown, no explanation).
 Schema:
@@ -92,6 +123,11 @@ receiptRoutes.use("*", requireAuth);
 
 receiptRoutes.post("/extract", async (c) => {
   const user = c.get("user")!;
+  const uploadKey = `ratelimit:receipt-upload:${user.id}`;
+  const limit = await checkRateLimit(c.env.KV, uploadKey, UPLOAD_MAX_PER_WINDOW);
+  if (!limit.allowed) {
+    return c.json({ error: "Terlalu banyak muat naik resit. Sila cuba lagi kemudian." }, 429);
+  }
   const formData = await c.req.formData().catch(() => null);
   const rawFile = formData?.get("file") as unknown;
 
@@ -118,17 +154,25 @@ receiptRoutes.post("/extract", async (c) => {
   const receiptId = crypto.randomUUID();
   const r2Key = `receipts/${user.id}/${receiptId}.${ext}`;
   const bytes = await file.arrayBuffer();
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_FILE_BYTES) {
+    return c.json({ error: "Saiz fail tidak sah atau melebihi had maksimum 5MB." }, 400);
+  }
+  const detectedType = detectMime(new Uint8Array(bytes.slice(0, 16)));
+  if (detectedType !== file.type) {
+    return c.json({ error: "Kandungan fail tidak sepadan dengan format yang dinyatakan." }, 400);
+  }
+  await recordRateLimitHit(c.env.KV, uploadKey);
 
   // 1. Always persist receipt in R2 first.
   await c.env.RECEIPTS_BUCKET.put(r2Key, bytes, {
-    httpMetadata: { contentType: file.type },
+    httpMetadata: { contentType: detectedType },
   });
 
   await c.env.DB.prepare(
     `INSERT INTO receipts (id, uploaded_by_user_id, r2_object_key, mime_type, file_size_bytes, ai_status)
      VALUES (?, ?, ?, ?, ?, 'PENDING')`,
   )
-    .bind(receiptId, user.id, r2Key, file.type, file.size)
+    .bind(receiptId, user.id, r2Key, detectedType, bytes.byteLength)
     .run();
 
   // 2. Run Workers AI vision OCR (images only; PDF gracefully falls back to manual form).
@@ -224,6 +268,15 @@ receiptRoutes.get("/:id/file", async (c) => {
   const headers = new Headers();
   headers.set("Content-Type", receipt.mime_type);
   headers.set("Cache-Control", "private, max-age=3600");
+  const isImage = ["image/jpeg", "image/png", "image/webp"].includes(receipt.mime_type);
+  if (!isImage) {
+    // PDFs and any non-image receipt must download instead of rendering on the app origin.
+    const fileExt =
+      Object.entries(ALLOWED_MIME_TYPES).find(([mime]) => mime === receipt.mime_type)?.[1] ??
+      "bin";
+    headers.set("Content-Disposition", `attachment; filename="resit.${fileExt}"`);
+    headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+  }
   return new Response(obj.body, { headers });
 });
 

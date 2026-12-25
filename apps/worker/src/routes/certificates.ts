@@ -7,20 +7,35 @@ import { countActiveMonthsInFy, getCurrentFyEndYear, getTodayIsoMY } from "../li
 
 const fundCodes = ["ASB", "ASB2", "ASB3_DIDIK", "ASM", "ASM2_WAWASAN", "ASM3"] as const;
 
+function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+  );
+}
+
+const startDateField = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tarikh wajib YYYY-MM-DD")
+  .refine(isCalendarDate, "Tarikh tidak sah");
+
 const createCertSchema = z.object({
   profileId: z.string().min(1),
   fundCode: z.enum(fundCodes),
-  label: z.string().min(1, "Label sijil diperlukan").max(100),
+  label: z.string().trim().min(1, "Label sijil diperlukan").max(100),
   certificateValueRm: z.number().positive("Nilai sijil mesti melebihi RM0.00").max(50_000_000),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startDate: startDateField,
   zakatClass: z.enum(["A", "B"]).default("A"),
   customDividendRate: z.number().min(0).max(50).optional().nullable(),
 });
 
 const patchCertSchema = z.object({
-  label: z.string().min(1).max(100).optional(),
+  label: z.string().trim().min(1).max(100).optional(),
   certificateValueRm: z.number().positive().max(50_000_000).optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  startDate: startDateField.optional(),
   zakatClass: z.enum(["A", "B"]).optional(),
   customDividendRate: z.number().min(0).max(50).optional().nullable(),
   isActive: z.boolean().optional(),

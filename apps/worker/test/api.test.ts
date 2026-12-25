@@ -390,7 +390,10 @@ describe("Rimbun Worker API integration", () => {
 
     // Success case
     const form1 = new FormData();
-    form1.append("file", new File([new Uint8Array([1, 2, 3])], "resit.jpg", { type: "image/jpeg" }));
+    form1.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], "resit.jpg", { type: "image/jpeg" }),
+    );
     const res1 = await req("/api/receipts/extract", {
       method: "POST",
       cookie,
@@ -411,10 +414,26 @@ describe("Rimbun Worker API integration", () => {
     expect(fileRes.status).toBe(200);
     expect(fileRes.headers.get("content-type")).toBe("image/jpeg");
 
+    // Spoofed MIME type is rejected: content must match the declared format.
+    const spoofedForm = new FormData();
+    spoofedForm.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9])], "fake.png", { type: "image/png" }),
+    );
+    const spoofed = await req("/api/receipts/extract", {
+      method: "POST",
+      cookie,
+      body: spoofedForm,
+    });
+    expect(spoofed.status).toBe(400);
+
     // Failure fallback case
     aiShouldFail = true;
     const form2 = new FormData();
-    form2.append("file", new File([new Uint8Array([4, 5, 6])], "resit2.jpg", { type: "image/jpeg" }));
+    form2.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 4, 5, 6])], "resit2.jpg", { type: "image/jpeg" }),
+    );
     const res2 = await req("/api/receipts/extract", {
       method: "POST",
       cookie,
@@ -614,7 +633,10 @@ describe("Rimbun Worker API integration", () => {
     const cookie = extractCookie(setupRes);
 
     const form = new FormData();
-    form.append("file", new File([new Uint8Array([7, 8, 9])], "resit.jpg", { type: "image/jpeg" }));
+    form.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7, 8, 9])], "resit.jpg", { type: "image/jpeg" }),
+    );
     const upload = await req("/api/receipts/extract", { method: "POST", cookie, body: form });
     const { receiptId } = await upload.json<{ receiptId: string }>();
 
@@ -1299,7 +1321,7 @@ describe("Rimbun Worker API integration", () => {
     const receiptForm = new FormData();
     receiptForm.append(
       "file",
-      new File([new Uint8Array([1, 2, 3])], "resit.jpg", { type: "image/jpeg" }),
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], "resit.jpg", { type: "image/jpeg" }),
     );
     const upload = await req("/api/receipts/extract", {
       method: "POST",
@@ -1524,7 +1546,7 @@ describe("Rimbun Worker API integration", () => {
     const outsiderForm = new FormData();
     outsiderForm.append(
       "file",
-      new File([new Uint8Array([9, 9, 9])], "luar.jpg", { type: "image/jpeg" }),
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9])], "luar.jpg", { type: "image/jpeg" }),
     );
     const outsiderUpload = await req("/api/receipts/extract", {
       method: "POST",
@@ -1601,7 +1623,10 @@ describe("Rimbun Worker API integration", () => {
     const { ledger } = await ledgerRes.json<{ ledger: { id: string } }>();
 
     const form = new FormData();
-    form.append("file", new File([new Uint8Array([4, 5, 6])], "resit.jpg", { type: "image/jpeg" }));
+    form.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 4, 5, 6])], "resit.jpg", { type: "image/jpeg" }),
+    );
     const upload = await req("/api/receipts/extract", {
       method: "POST",
       cookie: adminCookie,
@@ -1647,7 +1672,10 @@ describe("Rimbun Worker API integration", () => {
 
     // Linking a different receipt still requires uploader ownership.
     const form2 = new FormData();
-    form2.append("file", new File([new Uint8Array([7, 8, 9])], "resit2.jpg", { type: "image/jpeg" }));
+    form2.append(
+      "file",
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7, 8, 9])], "resit2.jpg", { type: "image/jpeg" }),
+    );
     const upload2 = await req("/api/receipts/extract", {
       method: "POST",
       cookie: adminCookie,

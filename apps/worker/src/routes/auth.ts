@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnv, UserRole } from "../types.js";
 import {
@@ -10,13 +10,16 @@ import {
 import { hashPassword, sha256Hex, verifyPassword } from "../lib/crypto.js";
 import {
   checkLoginRateLimit,
+  checkRateLimit,
   clearLoginRateLimit,
+  clearRateLimit,
   recordFailedLogin,
+  recordRateLimitHit,
 } from "../lib/rateLimit.js";
 
 const setupSchema = z.object({
   email: z.string().email("Emel tidak sah"),
-  displayName: z.string().min(2, "Nama paparan minimum 2 aksara").max(80),
+  displayName: z.string().trim().min(2, "Nama paparan minimum 2 aksara").max(80),
   password: z.string().min(8, "Kata laluan minimum 8 aksara").max(128),
 });
 
@@ -43,6 +46,21 @@ const setupAccountSchema = z.object({
   email: z.string().email("Emel tidak sah"),
   password: z.string().min(8, "Kata laluan minimum 8 aksara").max(128),
 });
+
+function clientIp(c: Context<AppEnv>): string {
+  return c.req.header("cf-connecting-ip") ?? "local";
+}
+
+async function enforceRateLimit(
+  c: Context<AppEnv>,
+  key: string,
+  maxAttempts: number,
+): Promise<boolean> {
+  const status = await checkRateLimit(c.env.KV, key, maxAttempts);
+  if (!status.allowed) return false;
+  await recordRateLimitHit(c.env.KV, key);
+  return true;
+}
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -139,6 +157,10 @@ authRoutes.post("/lookup", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
+  const lookupAllowed = await enforceRateLimit(c, `ratelimit:lookup:${clientIp(c)}`, 30);
+  if (!lookupAllowed) {
+    return c.json({ error: "Terlalu banyak semakan emel. Sila cuba lagi dalam 15 minit." }, 429);
+  }
   const row = await c.env.DB.prepare(
     "SELECT display_name, is_active, is_pending, password_hash FROM users WHERE email = ?",
   )
@@ -173,6 +195,10 @@ authRoutes.post("/setup-account", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
+  const setupKey = `ratelimit:setup-account:${clientIp(c)}:${email}`;
+  if (!(await enforceRateLimit(c, setupKey, 10))) {
+    return c.json({ error: "Terlalu banyak percubaan tetapan kata laluan. Sila cuba lagi dalam 15 minit." }, 429);
+  }
   const row = await c.env.DB.prepare(
     "SELECT id, email, display_name, role, is_active, is_pending, password_hash FROM users WHERE email = ?",
   )
@@ -229,6 +255,7 @@ authRoutes.post("/setup-account", async (c) => {
     );
   }
 
+  await clearRateLimit(c.env.KV, setupKey);
   await writeAuditLog(c.env.DB, row.id, row.is_pending === 1 ? "SETUP_ACCOUNT" : "RESET_PASSWORD", row.id, {
     email: row.email,
   });
@@ -321,6 +348,10 @@ authRoutes.post("/logout", (c) => {
 
 authRoutes.post("/change-password", requireAuth, async (c) => {
   const user = c.get("user")!;
+  const changeKey = `ratelimit:change-password:${clientIp(c)}`;
+  if (!(await enforceRateLimit(c, changeKey, 10))) {
+    return c.json({ error: "Terlalu banyak percubaan tukar kata laluan. Sila cuba lagi dalam 15 minit." }, 429);
+  }
   const body = await c.req.json().catch(() => null);
   const parsed = changePasswordSchema.safeParse(body);
   if (!parsed.success) {
@@ -341,6 +372,7 @@ authRoutes.post("/change-password", requireAuth, async (c) => {
     .bind(nextHash, user.id)
     .run();
 
+  await clearRateLimit(c.env.KV, changeKey);
   // Re-issue a cookie for the new epoch so this session stays valid; other sessions are revoked.
   await issueSessionCookie(c, user.id);
 
@@ -375,6 +407,9 @@ authRoutes.get("/invite/:token", async (c) => {
 });
 
 authRoutes.post("/accept-invite", async (c) => {
+  if (!(await enforceRateLimit(c, `ratelimit:accept-invite:${clientIp(c)}`, 20))) {
+    return c.json({ error: "Terlalu banyak percubaan jemputan. Sila cuba lagi dalam 15 minit." }, 429);
+  }
   const body = await c.req.json().catch(() => null);
   const parsed = acceptInviteSchema.safeParse(body);
   if (!parsed.success) {
