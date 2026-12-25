@@ -286,6 +286,8 @@ svg {
   padding-top: var(--status-h);
   background: var(--bg-canvas);
   overflow-x: clip;
+  /* Horizontal swipes belong to the app; vertical scroll and pinch-zoom stay native. */
+  touch-action: pan-y pinch-zoom;
 }
 
 .app-view--tab {
@@ -1409,11 +1411,20 @@ svg {
 }
 
 .sheet__handle {
+  position: relative;
   width: 36px;
   height: 4px;
   margin: 14px auto 0;
   border-radius: 2px;
   background: var(--control-handle);
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet__handle::after {
+  content: "";
+  position: absolute;
+  inset: -16px -80px;
 }
 
 .sheet__head {
@@ -1422,6 +1433,7 @@ svg {
   justify-content: space-between;
   gap: 16px;
   padding: 20px 20px 0;
+  touch-action: none;
 }
 
 .sheet__head--eyebrow {

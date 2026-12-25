@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -77,6 +78,7 @@ const THEME_KEY = "rimbun-theme-v2";
 const LANGUAGE_KEY = "rimbun-language";
 const scopeStorageKey = (userId: string) => `rimbun-profile-scope:${userId}`;
 const TAB_ROUTES = new Set(["home", "ledgers", "projection", "zakat"]);
+const TAB_ORDER: Tab[] = ["home", "ledgers", "projection", "zakat"];
 
 function readTheme(): Theme {
   if (typeof window === "undefined") return "light";
@@ -95,6 +97,157 @@ const DEFAULT_SETTINGS = (theme: Theme, language: Lang): UserSettings => ({
   zakatRatePct: 2.5,
   zakatMethod: "HARTA",
 });
+
+type SwipeState = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startTime: number;
+  lastX: number;
+  lastTime: number;
+  axis: "h" | "v" | null;
+  edgeBack: boolean;
+};
+
+function canStartSwipe(target: EventTarget | null, root: HTMLElement): boolean {
+  if (!(target instanceof Element)) return true;
+  if (
+    target.closest(
+      "input, textarea, select, [contenteditable='true'], [data-swipe-ignore], [role='slider']",
+    )
+  ) {
+    return false;
+  }
+  let node: Element | null = target;
+  while (node && node !== root) {
+    const style = window.getComputedStyle(node);
+    if (
+      (style.overflowX === "auto" || style.overflowX === "scroll") &&
+      node.scrollWidth > node.clientWidth + 4
+    ) {
+      return false;
+    }
+    node = node.parentElement;
+  }
+  return true;
+}
+
+/** Touch gestures: swipe between main tabs, and edge-swipe left to right to go back. */
+function useSwipeGestures({
+  tab,
+  canGoBack,
+  selectTab,
+  back,
+}: {
+  tab: Tab | null;
+  canGoBack: boolean;
+  selectTab: (tab: Tab) => void;
+  back: () => void;
+}) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const stateRef = useRef<SwipeState | null>(null);
+  const clickTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
+    },
+    [],
+  );
+
+  const suppressNextClick = () => {
+    const onClick = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener("click", onClick, { capture: true, once: true });
+    if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
+    clickTimerRef.current = window.setTimeout(() => {
+      window.removeEventListener("click", onClick, true);
+    }, 400);
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    stateRef.current = null;
+    if (event.pointerType === "mouse" || !event.isPrimary) return;
+    const root = rootRef.current;
+    if (!root || !canStartSwipe(event.target, root)) return;
+    const edgeBack = !tab && canGoBack && event.clientX <= 28;
+    if (!tab && !edgeBack) return;
+    stateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startTime: event.timeStamp,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      axis: null,
+      edgeBack,
+    };
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    if (!state.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        stateRef.current = null;
+        return;
+      }
+      state.axis = "h";
+      if (state.edgeBack && dx <= 0) {
+        stateRef.current = null;
+        return;
+      }
+    }
+    state.lastX = event.clientX;
+    state.lastTime = event.timeStamp;
+  };
+
+  const finishSwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    stateRef.current = null;
+    if (state.axis !== "h") return;
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    const elapsed = Math.max(1, event.timeStamp - state.startTime);
+    const velocity = dx / elapsed;
+    const isHorizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
+    const flick = Math.abs(velocity) > 0.5 && Math.abs(dx) > 28;
+    if (!isHorizontal || !(Math.abs(dx) >= 64 || flick)) return;
+
+    if (state.edgeBack) {
+      if (dx > 0) {
+        suppressNextClick();
+        back();
+      }
+      return;
+    }
+    if (!tab) return;
+    const index = TAB_ORDER.indexOf(tab);
+    const next = TAB_ORDER[index + (dx < 0 ? 1 : -1)];
+    if (next) {
+      suppressNextClick();
+      selectTab(next);
+    }
+  };
+
+  const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (stateRef.current?.pointerId === event.pointerId) stateRef.current = null;
+  };
+
+  return {
+    ref: rootRef,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: finishSwipe,
+    onPointerCancel,
+  };
+}
 
 function BootScreen({ label }: { label: string }) {
   return (
@@ -539,6 +692,27 @@ function Workspace({
   const showTopBar = isTab;
   const showNav = isTab || route.name === "ledger";
 
+  // Direction-aware slide when moving between main tabs (tap or swipe).
+  const tabIndex = isTab ? TAB_ORDER.indexOf(route.name as Tab) : -1;
+  const previousTabIndexRef = useRef(-1);
+  const tabDirectionRef = useRef(0);
+  if (tabIndex < 0) {
+    tabDirectionRef.current = 0;
+  } else if (previousTabIndexRef.current >= 0 && tabIndex !== previousTabIndexRef.current) {
+    tabDirectionRef.current = tabIndex > previousTabIndexRef.current ? 1 : -1;
+  } else if (previousTabIndexRef.current < 0) {
+    tabDirectionRef.current = 0;
+  }
+  previousTabIndexRef.current = tabIndex;
+  const tabDirection = tabDirectionRef.current;
+
+  const swipe = useSwipeGestures({
+    tab: isTab ? (route.name as Tab) : null,
+    canGoBack: stack.length > 1,
+    selectTab,
+    back,
+  });
+
   if (!loaded) {
     return (
       <AppProvider value={contextValue}>
@@ -608,13 +782,24 @@ function Workspace({
   return (
     <AppProvider value={contextValue}>
       <div className="app">
-        <div className={`app-view ${showNav ? "app-view--tab" : "app-view--tabless"}`}>
+        <div
+          className={`app-view ${showNav ? "app-view--tab" : "app-view--tabless"}`}
+          ref={swipe.ref}
+          onPointerDown={swipe.onPointerDown}
+          onPointerMove={swipe.onPointerMove}
+          onPointerUp={swipe.onPointerUp}
+          onPointerCancel={swipe.onPointerCancel}
+        >
           {showTopBar && <TopBar />}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={JSON.stringify(route)}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={
+                tabDirection !== 0
+                  ? { opacity: 0, x: tabDirection * 56 }
+                  : { opacity: 0, y: 8 }
+              }
+              animate={{ opacity: 1, x: 0, y: 0 }}
               exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
               transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
             >

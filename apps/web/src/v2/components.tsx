@@ -3,10 +3,11 @@ import {
   useId,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
 import {
   IconArrowLeft,
   IconBook2,
@@ -537,6 +538,14 @@ export function Sheet({
   const sheetRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dragControls = useDragControls();
+
+  const startSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("button, a, input, textarea, select, [role='button']")) return;
+    dragControls.start(event);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -606,9 +615,31 @@ export function Sheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9 }}
+            drag="y"
+            dragListener={false}
+            dragControls={dragControls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.85 }}
+            dragMomentum={false}
+            dragTransition={{ bounceStiffness: 520, bounceDamping: 40 }}
+            onDragEnd={(_, info) => {
+              const height = sheetRef.current?.getBoundingClientRect().height ?? 480;
+              const offset = info.offset.y;
+              const shouldClose =
+                offset > Math.min(140, height * 0.3) ||
+                (info.velocity.y > 700 && offset > 24);
+              if (shouldClose) onCloseRef.current();
+            }}
           >
-        <div className="sheet__handle" aria-hidden="true" />
-        <div className={`sheet__head${eyebrow ? " sheet__head--eyebrow" : ""}`}>
+        <div
+          className="sheet__handle"
+          aria-hidden="true"
+          onPointerDown={startSheetDrag}
+        />
+        <div
+          className={`sheet__head${eyebrow ? " sheet__head--eyebrow" : ""}`}
+          onPointerDown={startSheetDrag}
+        >
           <div style={{ minWidth: 0 }}>
             {eyebrow && <div style={{ marginBottom: 8 }}>{eyebrow}</div>}
             {title && (
