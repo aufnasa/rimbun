@@ -3,9 +3,12 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
+  type ComponentType,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -22,57 +25,93 @@ import { SwUpdateBanner } from "./SwUpdate";
 import { DeviceChrome } from "./DeviceChrome";
 import { BottomNav, ScreenSpinner, TopBar } from "./components";
 import { I18nProvider, makeTranslator, type Lang } from "./i18n";
+import { HomeScreen } from "./screens/Home";
+import { LejarScreen } from "./screens/Lejar";
+import { ProjectionScreen } from "./screens/Projection";
+import { ZakatScreen } from "./screens/Zakat";
 import {
   resolveActiveScope,
   visibleProfilesForScope,
   zakatForScope,
 } from "./scope";
-// Screens load on demand so the first paint ships less JavaScript.
-const LoginScreen = lazy(() =>
+/**
+ * Lazy screen wrapper whose module can be warmed ahead of time. Once preloaded,
+ * the screen renders immediately on its first visit with no Suspense fallback.
+ */
+function lazyScreen<T extends ComponentType<any>>(loader: () => Promise<{ default: T }>) {
+  type Props = ComponentProps<T>;
+  let Ready: T | null = null;
+  let pending: Promise<{ default: T }> | null = null;
+  const load = () => {
+    if (!pending) {
+      pending = loader()
+        .then((module) => {
+          Ready = module.default;
+          return module;
+        })
+        .catch((error) => {
+          pending = null;
+          throw error;
+        });
+    }
+    return pending;
+  };
+  const LazyFallback = lazy(load) as unknown as ComponentType<Props>;
+  function Screen(props: Props) {
+    if (Ready) {
+      const Loaded = Ready as unknown as ComponentType<Props>;
+      return <Loaded {...props} />;
+    }
+    return <LazyFallback {...props} />;
+  }
+  return Object.assign(Screen, { preload: load });
+}
+
+const LoginScreen = lazyScreen(() =>
   import("./screens/Auth").then((module) => ({ default: module.LoginScreen })),
 );
-const SetupScreen = lazy(() =>
+const SetupScreen = lazyScreen(() =>
   import("./screens/Auth").then((module) => ({ default: module.SetupScreen })),
 );
-const InviteScreen = lazy(() =>
+const InviteScreen = lazyScreen(() =>
   import("./screens/Auth").then((module) => ({ default: module.InviteScreen })),
 );
-const ChangePasswordScreen = lazy(() =>
+const ChangePasswordScreen = lazyScreen(() =>
   import("./screens/Auth").then((module) => ({ default: module.ChangePasswordScreen })),
 );
-const HomeScreen = lazy(() =>
-  import("./screens/Home").then((module) => ({ default: module.HomeScreen })),
-);
-const LejarScreen = lazy(() =>
-  import("./screens/Lejar").then((module) => ({ default: module.LejarScreen })),
-);
-const LedgerDetailScreen = lazy(() =>
+// Main tabs load with the shell, so switching tabs never waits for a chunk.
+const LedgerDetailScreen = lazyScreen(() =>
   import("./screens/LedgerDetail").then((module) => ({ default: module.LedgerDetailScreen })),
 );
-const RecordFormScreen = lazy(() =>
+const RecordFormScreen = lazyScreen(() =>
   import("./screens/RecordForm").then((module) => ({ default: module.RecordFormScreen })),
 );
-const LedgerFormScreen = lazy(() =>
+const LedgerFormScreen = lazyScreen(() =>
   import("./screens/LedgerForm").then((module) => ({ default: module.LedgerFormScreen })),
 );
-const ProjectionScreen = lazy(() =>
-  import("./screens/Projection").then((module) => ({ default: module.ProjectionScreen })),
-);
-const ZakatScreen = lazy(() =>
-  import("./screens/Zakat").then((module) => ({ default: module.ZakatScreen })),
-);
-const ZakatSettingsScreen = lazy(() =>
+const ZakatSettingsScreen = lazyScreen(() =>
   import("./screens/ZakatSettings").then((module) => ({ default: module.ZakatSettingsScreen })),
 );
-const SettingsScreen = lazy(() =>
+const SettingsScreen = lazyScreen(() =>
   import("./screens/Settings").then((module) => ({ default: module.SettingsScreen })),
 );
-const FamilyScreen = lazy(() =>
+const FamilyScreen = lazyScreen(() =>
   import("./screens/Family").then((module) => ({ default: module.FamilyScreen })),
 );
-const FamilyFormScreen = lazy(() =>
+const FamilyFormScreen = lazyScreen(() =>
   import("./screens/FamilyForm").then((module) => ({ default: module.FamilyFormScreen })),
 );
+
+// Warm secondary screens right after the first screen paints; opening one then feels instant.
+const prefetchSecondaryScreens = () => {
+  void LedgerDetailScreen.preload();
+  void RecordFormScreen.preload();
+  void LedgerFormScreen.preload();
+  void ZakatSettingsScreen.preload();
+  void SettingsScreen.preload();
+  void FamilyScreen.preload();
+  void FamilyFormScreen.preload();
+};
 
 const THEME_KEY = "rimbun-theme-v2";
 const LANGUAGE_KEY = "rimbun-language";
@@ -107,7 +146,13 @@ type SwipeState = {
   lastTime: number;
   axis: "h" | "v" | null;
   edgeBack: boolean;
+  offset: number;
 };
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function canStartSwipe(target: EventTarget | null, root: HTMLElement): boolean {
   if (!(target instanceof Element)) return true;
@@ -132,20 +177,30 @@ function canStartSwipe(target: EventTarget | null, root: HTMLElement): boolean {
   return true;
 }
 
-/** Touch gestures: swipe between main tabs, and edge-swipe left to right to go back. */
+/**
+ * Touch gestures: swipe between main tabs and from the left edge to go back.
+ * The current screen follows the finger, then snaps back or commits.
+ */
 function useSwipeGestures({
   tab,
   canGoBack,
   selectTab,
   back,
+  dragRef,
+  previewRef,
+  setPreviewTab,
 }: {
   tab: Tab | null;
   canGoBack: boolean;
   selectTab: (tab: Tab) => void;
   back: () => void;
+  dragRef: { current: HTMLDivElement | null };
+  previewRef: { current: HTMLDivElement | null };
+  setPreviewTab: (tab: Tab | null) => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<SwipeState | null>(null);
+  const previewTabRef = useRef<Tab | null>(null);
   const clickTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(
@@ -167,6 +222,41 @@ function useSwipeGestures({
     }, 400);
   };
 
+  const applyDrag = (offset: number) => {
+    const el = dragRef.current;
+    if (!el || prefersReducedMotion()) return;
+    el.style.transform = offset === 0 ? "" : `translate3d(${offset}px, 0, 0)`;
+  };
+
+  const showPreview = (nextTab: Tab | null, x: number) => {
+    const el = previewRef.current;
+    if (el) el.style.transform = `translate3d(${x}px, 0, 0)`;
+    if (previewTabRef.current !== nextTab) {
+      previewTabRef.current = nextTab;
+      setPreviewTab(nextTab);
+    }
+  };
+
+  const clearPreview = () => showPreview(null, 0);
+
+  const settleDrag = (from: number) => {
+    const el = dragRef.current;
+    if (!el) return;
+    if (from === 0 || prefersReducedMotion() || typeof el.animate !== "function") {
+      el.style.transform = "";
+      return;
+    }
+    const animation = el.animate(
+      [{ transform: `translate3d(${from}px, 0, 0)` }, { transform: "translate3d(0px, 0, 0)" }],
+      { duration: 280, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+    const clear = () => {
+      if (el.isConnected) el.style.transform = "";
+    };
+    animation.onfinish = clear;
+    animation.oncancel = clear;
+  };
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     stateRef.current = null;
     if (event.pointerType === "mouse" || !event.isPrimary) return;
@@ -183,6 +273,7 @@ function useSwipeGestures({
       lastTime: event.timeStamp,
       axis: null,
       edgeBack,
+      offset: 0,
     };
   };
 
@@ -192,52 +283,105 @@ function useSwipeGestures({
     const dx = event.clientX - state.startX;
     const dy = event.clientY - state.startY;
     if (!state.axis) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.15) {
         stateRef.current = null;
         return;
       }
       state.axis = "h";
-      if (state.edgeBack && dx <= 0) {
-        stateRef.current = null;
-        return;
+      try {
+        rootRef.current?.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture can fail if the pointer already ended; dragging still works inside the view.
       }
     }
     state.lastX = event.clientX;
     state.lastTime = event.timeStamp;
+    if (state.edgeBack && dx <= 0) {
+      state.offset = 0;
+      applyDrag(0);
+      return;
+    }
+    const width = rootRef.current?.clientWidth || window.innerWidth;
+    if (state.edgeBack) {
+      state.offset = Math.min(dx * 0.9, width);
+      showPreview(null, 0);
+    } else if (tab) {
+      const index = TAB_ORDER.indexOf(tab);
+      const nextTab = TAB_ORDER[index + (dx < 0 ? 1 : -1)] ?? null;
+      const hasTarget = Boolean(nextTab);
+      const raw = dx * (hasTarget ? 0.9 : 0.22);
+      const limit = width * (hasTarget ? 0.92 : 0.12);
+      state.offset = Math.max(-limit, Math.min(limit, raw));
+      if (nextTab) {
+        // Reveal the next/previous tab in the gap beside the dragged screen.
+        showPreview(nextTab, dx < 0 ? width + state.offset : state.offset - width);
+      } else {
+        clearPreview();
+      }
+    }
+    applyDrag(state.offset);
+  };
+
+  const releasePointer = (pointerId: number) => {
+    try {
+      if (rootRef.current?.hasPointerCapture(pointerId)) {
+        rootRef.current.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore capture release failures.
+    }
   };
 
   const finishSwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = stateRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
     stateRef.current = null;
-    if (state.axis !== "h") return;
+    releasePointer(event.pointerId);
+    clearPreview();
     const dx = event.clientX - state.startX;
     const dy = event.clientY - state.startY;
+    if (state.axis !== "h") {
+      if (state.offset) settleDrag(state.offset);
+      return;
+    }
     const elapsed = Math.max(1, event.timeStamp - state.startTime);
     const velocity = dx / elapsed;
     const isHorizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
-    const flick = Math.abs(velocity) > 0.5 && Math.abs(dx) > 28;
-    if (!isHorizontal || !(Math.abs(dx) >= 64 || flick)) return;
+    const dist = Math.abs(dx);
+    const flick = Math.abs(velocity) > 0.5 && dist > 28;
+    const wantsSwitch = isHorizontal && (dist >= 64 || flick);
+    if (dist > 8) suppressNextClick();
 
     if (state.edgeBack) {
-      if (dx > 0) {
-        suppressNextClick();
+      if (wantsSwitch && dx > 0) {
         back();
+      } else {
+        settleDrag(state.offset);
       }
       return;
     }
-    if (!tab) return;
+    if (!tab) {
+      settleDrag(state.offset);
+      return;
+    }
     const index = TAB_ORDER.indexOf(tab);
     const next = TAB_ORDER[index + (dx < 0 ? 1 : -1)];
-    if (next) {
-      suppressNextClick();
+    if (wantsSwitch && next) {
+      // Leave the dragged screen at its offset while it fades out; the next screen slides in.
       selectTab(next);
+    } else {
+      settleDrag(state.offset);
     }
   };
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (stateRef.current?.pointerId === event.pointerId) stateRef.current = null;
+    if (stateRef.current?.pointerId !== event.pointerId) return;
+    const state = stateRef.current;
+    stateRef.current = null;
+    releasePointer(event.pointerId);
+    clearPreview();
+    if (state.offset) settleDrag(state.offset);
   };
 
   return {
@@ -414,6 +558,21 @@ export function App() {
   );
 }
 
+function RouteScroll({
+  routeKey,
+  positions,
+  children,
+}: {
+  routeKey: string;
+  positions: { current: Record<string, number> };
+  children: ReactNode;
+}) {
+  useLayoutEffect(() => {
+    window.scrollTo({ top: positions.current[routeKey] ?? 0, behavior: "auto" });
+  }, [routeKey, positions]);
+  return <>{children}</>;
+}
+
 const ROUTE_NAMES = new Set([
   "home",
   "ledgers",
@@ -497,6 +656,11 @@ function Workspace({
   const toastTimer = useRef<number | undefined>(undefined);
   const stackRef = useRef<Route[]>(stack);
   stackRef.current = stack;
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const routeKeyRef = useRef("");
+  const swipeDragRef = useRef<HTMLDivElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const [previewTab, setPreviewTab] = useState<Tab | null>(null);
 
   const loadData = useCallback(async () => {
     const [profilesRes, zakatRes, settingsRes] = await Promise.all([
@@ -521,6 +685,23 @@ function Workspace({
       .catch(() => undefined)
       .finally(() => setLoaded(true));
   }, [loadData]);
+
+  // Warm secondary screens right after the first screen paints; opening one then feels instant.
+  useEffect(() => {
+    if (!loaded) return;
+    const timeoutId = window.setTimeout(prefetchSecondaryScreens, 120);
+    return () => window.clearTimeout(timeoutId);
+  }, [loaded]);
+
+  // Remember the scroll offset of each route so Back and tab switches restore it.
+  useEffect(() => {
+    const saveScroll = () => {
+      if (document.body.style.overflow === "hidden") return;
+      scrollPositionsRef.current[routeKeyRef.current] = window.scrollY;
+    };
+    window.addEventListener("scroll", saveScroll, { passive: true });
+    return () => window.removeEventListener("scroll", saveScroll);
+  }, []);
 
   // Refresh shared balances/shares when the app returns to the foreground.
   useEffect(() => {
@@ -560,6 +741,8 @@ function Workspace({
   );
 
   const route = stack[stack.length - 1];
+  const routeKey = JSON.stringify(route);
+  routeKeyRef.current = routeKey;
 
   // Keep the internal route stack in sync with the browser history so the
   // platform back gesture/button (and Android hardware back) walk the same
@@ -603,6 +786,16 @@ function Workspace({
   }, []);
 
   const selectTab = useCallback((tab: Tab) => {
+    const current = stackRef.current[stackRef.current.length - 1];
+    if (current?.name === tab && stackRef.current.length === 1) {
+      // Tapping the active tab returns to the top, like native tab bars.
+      scrollPositionsRef.current[routeKeyRef.current] = 0;
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+      return;
+    }
     const nextStack: Route[] = [{ name: tab }];
     stackRef.current = nextStack;
     window.history.replaceState(
@@ -611,10 +804,6 @@ function Workspace({
     );
     setStack(nextStack);
   }, [user.id]);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [route]);
 
   const setLanguage = useCallback(
     async (next: Lang) => {
@@ -711,6 +900,9 @@ function Workspace({
     canGoBack: stack.length > 1,
     selectTab,
     back,
+    dragRef: swipeDragRef,
+    previewRef,
+    setPreviewTab,
   });
 
   if (!loaded) {
@@ -728,8 +920,8 @@ function Workspace({
     );
   }
 
-  const renderRoute = () => {
-    switch (route.name) {
+  const renderTab = (tab: Tab) => {
+    switch (tab) {
       case "home":
         return <HomeScreen />;
       case "ledgers":
@@ -738,6 +930,16 @@ function Workspace({
         return <ProjectionScreen />;
       case "zakat":
         return <ZakatScreen />;
+    }
+  };
+
+  const renderRoute = () => {
+    switch (route.name) {
+      case "home":
+      case "ledgers":
+      case "projection":
+      case "zakat":
+        return renderTab(route.name);
       case "ledger":
         return <LedgerDetailScreen ledgerId={route.ledgerId} />;
       case "record-new":
@@ -791,19 +993,32 @@ function Workspace({
           onPointerCancel={swipe.onPointerCancel}
         >
           {showTopBar && <TopBar />}
+          <div
+            className={`tab-preview${previewTab ? " tab-preview--active" : ""}`}
+            ref={previewRef}
+            aria-hidden="true"
+          >
+            {previewTab && showTopBar && (
+              <div className="tab-preview__screen">{renderTab(previewTab)}</div>
+            )}
+          </div>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={JSON.stringify(route)}
+              key={routeKey}
               initial={
                 tabDirection !== 0
                   ? { opacity: 0, x: tabDirection * 56 }
                   : { opacity: 0, y: 8 }
               }
               animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+              exit={{ opacity: 0, y: -4, transition: { duration: 0.08, ease: "easeIn" } }}
+              transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
             >
-              <Suspense fallback={<ScreenSpinner />}>{renderRoute()}</Suspense>
+              <div className="route-swipe" ref={swipeDragRef}>
+                <RouteScroll routeKey={routeKey} positions={scrollPositionsRef}>
+                  <Suspense fallback={<ScreenSpinner />}>{renderRoute()}</Suspense>
+                </RouteScroll>
+              </div>
             </motion.div>
           </AnimatePresence>
           {showNav && <BottomNav />}

@@ -77,6 +77,7 @@ export function TopBar() {
   const {
     user,
     navigate,
+    selectTab,
     logout,
     allProfiles,
     activeScope,
@@ -153,7 +154,7 @@ export function TopBar() {
           type="button"
           className="topbar__brand"
           aria-label={t("Rimbun — ke Ringkasan")}
-          onClick={() => navigate({ name: "home" })}
+          onClick={() => selectTab("home")}
         >
           <BrandMark />
         </button>
@@ -374,7 +375,7 @@ export function BottomNav() {
         : null;
 
   return (
-    <div className="bottom-nav-wrap">
+    <div className="bottom-nav-wrap" data-swipe-ignore>
       <nav className="bottom-nav" aria-label={t("Navigasi utama")}>
         {NAV_ITEMS.slice(0, 2).map((item) => {
           const Icon = item.icon;
