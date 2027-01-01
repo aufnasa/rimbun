@@ -1,6 +1,8 @@
 # Rimbun logo — application-native concept review
 
-**Status:** concept review, application round. Nothing in the app has been changed yet. Pick **A**, **B** or **C** before the full logo kit is produced.
+**Status:** application round explored; **kit v1.0** built for the recommended direction, Projection R. Nothing in the app has been changed yet.
+
+> **Final kit:** [kit/README.md](kit/README.md) — Projection R + Figtree Bold, critique, three wordmark directions, favicon, app icon, one-colour assets and the one-page [usage guide](kit/usage-guide.png).
 
 ![Application-native logo concepts](app-preview-concepts.png)
 
