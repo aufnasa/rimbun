@@ -59,16 +59,27 @@ Board previews: [`preview-desktop.png`](preview-desktop.png), [`preview-mobile.p
 | --- | --- | --- |
 | Hero eyebrow | PERSONAL FINANCE FOR ASB INVESTORS | KEWANGAN PERIBADI UNTUK PELABUR ASB |
 | H1 | Your ASB, finally **in view.** | ASB anda, akhirnya **jelas.** |
-| Hero sub | BMB, dividend estimates, 1–100-year projections, zakat and family profiles — in one calm web app you run on your own Cloudflare account. | BMB, anggaran dividen, unjuran 1–100 tahun, zakat dan profil keluarga — dalam satu aplikasi web yang tenang, anda jalankan sendiri di akaun Cloudflare anda. |
+| Hero sub | BMB, dividend estimates, 1–100-year projections, zakat and family profiles — in one calm web app you run on your own Cloudflare account. | BMB, anggaran dividen, unjuran 1–100 tahun, zakat dan profil keluarga — semuanya dalam satu aplikasi web yang tenang, yang anda kendalikan sendiri di akaun Cloudflare anda. |
 | Primary CTA | Deploy to Cloudflare | Deploy ke Cloudflare |
-| Secondary CTA | See how it works | Lihat cara ia berfungsi |
+| Secondary CTA | See how it works | Lihat cara Rimbun berfungsi |
 | Product section | Everything you need, **in one calm place.** | Semua yang anda perlukan, **di satu tempat tenang.** |
-| Security section | Your money. **Your server.** | Duit anda. **Pelayan anda.** |
-| Steps section | From deploy to calm, **in three steps.** | Dari deploy ke tenang, **dalam tiga langkah.** |
+| Security section | Your money. **Your server.** | Wang anda. **Pelayan anda.** |
+| Steps section | From deploy to calm, **in three steps.** | Mula dalam tiga langkah, **terus tenang.** |
 | FAQ section | Questions, **answered.** | Soalan, **dijawab.** |
 | Final CTA | Your ASB. Your server. **Your call.** | ASB anda. Pelayan anda. **Keputusan anda.** |
 
 The full EN/BM copy lives in the FigCraft file. The two locales are structurally identical; only the Malay headline sizes were reduced where needed to preserve single-line headings and avoid overflow.
+
+### Malay copy voice
+
+The Bahasa Melayu is written for Malaysian readers, not translated word for word from the English.
+
+- Use “dihoskan sendiri”, not “dihos sendiri”; “wang” for money in the security headline; “analitik” for analytics; “e-mel” for email.
+- Prefer “pelan percuma Cloudflare” in Malay copy over the English “Free Tier”; keep brand and product names as they are.
+- Write “aplikasi web yang boleh dipasang (PWA)”, “menggunakan”, “tidak mempunyai”, “dikawal di pelayan” and “semakan akses di pelayan” rather than literal or colloquial translations.
+- Keep technical terms that Malaysian technical readers expect: BMB, PWA, Worker, deploy, API, D1/R2/KV and Cloudflare. “Deploy ke Cloudflare” stays because it matches the Cloudflare one-click action.
+- Address the reader as “anda” consistently. Do not use Indonesian forms such as “unduh”, “fitur”, “gratis”, “tautan”, “daring”, “surel”, “pajak” or “uang”; use “muat naik/turun”, “ciri”, “percuma”, “pautan”, “e-mel”, “cukai” and “wang”.
+- Keep the voice calm and direct: benefit first, technical detail second, no hard-sell adjectives.
 
 ## CTA and link map
 
