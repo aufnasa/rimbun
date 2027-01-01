@@ -24,6 +24,12 @@
 
 *Set 6 panel App Store dalam Bahasa Melayu, direka dalam FigCraft pada 1320 × 2868. Eksport 6.9" dan 6.3" (PNG tanpa alpha) serta papan cerita ada di [`docs/app-store/`](docs/app-store/README.md).*
 
+### Reka bentuk halaman pendaratan
+
+![Halaman pendaratan Rimbun — hero dua bahasa](docs/landing-page/preview-desktop-hero.png)
+
+*Halaman pendaratan dua bahasa (BM/EN) untuk desktop 1440 dan mobile 390, direka dalam FigCraft. Spesifikasi, copy, peta CTA dan handoff ada di [`docs/landing-page/README.md`](docs/landing-page/README.md). Status: reka bentuk sahaja — belum dilaksanakan dalam aplikasi.*
+
 ## Ciri Utama
 
 - **BMB 12 bulan mengikut tahun kewangan dana** — setiap dana menggunakan tetingkap FY sendiri; caruman pada 1hb menaikkan BMB bulan semasa, caruman selepas 1hb bermula bulan berikutnya, pengeluaran menurunkan BMB bulan semasa, dan baki akhir tahun di bawah RM1.00 menghasilkan dividen RM0.00.
